@@ -1,6 +1,6 @@
 {
     "1": {
-        "full": true,
+        "full": false,
         "isotopes": [
             "18F",
             "99mTc"
@@ -8,7 +8,7 @@
         "group": "A"
     },
     "2": {
-        "full": true,
+        "full": false,
         "isotopes": [
             "18F",
             "99mTc"
@@ -16,7 +16,7 @@
         "group": "A"
     },
     "3": {
-        "full": true,
+        "full": false,
         "isotopes": [
             "133I",
             "177Lu",
@@ -27,13 +27,13 @@
         "group": "reserve"
     },
     "4": {
-        "full": true,
+        "full": false,
         "isotopes": [
             "133I",
             "177Lu",
             "90Y"
         ],
-        "group": "B"
+        "group": "reserve"
     },
     "5": {
         "full": false,

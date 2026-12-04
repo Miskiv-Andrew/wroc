@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1198</width>
-    <height>739</height>
+    <width>1192</width>
+    <height>726</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -170,8 +170,8 @@
              <rect>
               <x>0</x>
               <y>0</y>
-              <width>585</width>
-              <height>444</height>
+              <width>582</width>
+              <height>431</height>
              </rect>
             </property>
             <layout class="QGridLayout" name="gridLayout_2">
@@ -202,8 +202,8 @@
              <rect>
               <x>0</x>
               <y>0</y>
-              <width>584</width>
-              <height>444</height>
+              <width>581</width>
+              <height>431</height>
              </rect>
             </property>
             <layout class="QVBoxLayout" name="verticalLayout_4">
@@ -255,7 +255,7 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>1198</width>
+     <width>1192</width>
      <height>22</height>
     </rect>
    </property>
@@ -285,9 +285,9 @@
     <property name="title">
      <string>Мова</string>
     </property>
-    <addaction name="actionLanguageUk"/>
     <addaction name="actionLanguageEn"/>
     <addaction name="actionLanguagePl"/>
+    <addaction name="actionLanguageUk"/>
    </widget>
    <addaction name="menu"/>
    <addaction name="menu_2"/>

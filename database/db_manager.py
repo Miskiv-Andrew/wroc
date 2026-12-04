@@ -34,14 +34,15 @@ def write_config_and_hash(config_bytes: bytes,
 
 class DatabaseManager:
 
-    def __init__(self, db_path="data/clinic.db"):
+    def __init__(self, db_path="data/clinic.db", translate=None):
         """
         Инициализация менеджера базы данных.
         db_path: путь к файлу базы данных SQLite
         """
         # Создаём директорию для БД, если её нет
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
-        
+
+        self.tr = translate if translate is not None else (lambda key: key)
         self.db_path = db_path
         self.connection = None
         self.devices_map = {}  # {serial_number: device_id} только для активных приборов
@@ -1884,7 +1885,10 @@ class DatabaseManager:
             ).fetchone()
 
             if device is None:
-                raise ValueError(f"Inactive device not found: {serial_number}")
+                raise ValueError(
+                    #f"Inactive device not found: {serial_number}"
+                    self.tr("db_inactive_not_found").format(sn=serial_number)
+                )
 
             location_type, position_number = device
 
@@ -1921,8 +1925,9 @@ class DatabaseManager:
 
             if matches != 1:
                 raise ValueError(
-                    f"Expected one config row for {location_type} "
-                    f"position {position_number}; found {matches}"
+                    # f"Expected one config row for {location_type} "
+                    # f"position {position_number}; found {matches}"
+                    self.tr("db_config_row_mismatch").format(location=location_type, position=position_number, count=matches)
                 )
 
             config_bytes = "".join(updated_lines).encode("utf-8")
@@ -1949,7 +1954,10 @@ class DatabaseManager:
                 (serial_number,)
             )
             if cursor.rowcount != 1:
-                raise ValueError(f"Could not activate device: {serial_number}")
+                raise ValueError(
+                    #f"Could not activate device: {serial_number}"
+                    self.tr("db_activate_failed").format(sn=serial_number)
+                )
 
             conn.commit()
 

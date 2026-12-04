@@ -691,7 +691,10 @@ class DBViewWindow(QMainWindow):
             self.ax_paed.plot(
                 timestamps,
                 paed_values,
-                linewidth=1.5
+                #linewidth=1.5
+                marker='o',
+                linewidth=1.5,
+                markersize=2,
             )
 
             #self.ax_paed.set_xlabel("Час")
@@ -2143,10 +2146,24 @@ class DBViewWindow(QMainWindow):
         if not model:
             QMessageBox.warning(self, self.tr("error"), self.tr("db_export_no_data"))
             return
+
+        decimal_point = QLocale.system().decimalPoint()
+        delimiter = ";" if decimal_point == "," else ","
+
+        def csv_cell(value):
+            """Числа — з системним десятковим знаком, решта без змін."""
+            if value is None:
+                return ""
+            text = str(value)
+            try:
+                float(text)
+                return text.replace(".", decimal_point)
+            except ValueError:
+                return text
         
         try:
             with open(file_path, 'w', newline='', encoding='utf-8-sig') as f:
-                writer = csv.writer(f)
+                writer = csv.writer(f, delimiter=delimiter)
                 # Заголовки
                 headers = [model.headerData(i, Qt.Horizontal) for i in range(model.columnCount())]
                 writer.writerow(headers)
@@ -2155,7 +2172,7 @@ class DBViewWindow(QMainWindow):
                     row_data = []
                     for col in range(model.columnCount()):
                         idx = model.index(row, col)
-                        row_data.append(model.data(idx))
+                        row_data.append(csv_cell(model.data(idx)))
                     writer.writerow(row_data)
             
             QMessageBox.information(self, self.tr("replace_success_title"), f"{self.tr("db_data_saved")} {file_path}")

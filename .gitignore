@@ -9,6 +9,8 @@ build/
 *.log
 data/*.db
 logs/
+output/
+export/
 
 # Virtual Environment
 venv/

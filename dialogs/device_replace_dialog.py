@@ -48,6 +48,26 @@ class DeviceReplaceDialog(QDialog):
 
         self.retranslate_ui()
 
+        self.CONFIG_FILES = (
+        "config/config.txt",
+        "config/hash.txt",
+        "config/cistern.json",
+        )
+
+    def _backup_config_files(self):
+        """Знімок файлів конфігурації перед заміною."""
+        backup = {}
+        for path in self.CONFIG_FILES:
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    backup[path] = f.read()
+        return backup
+
+    def _restore_config_files(self, backup):
+        """Повертає файли конфігурації до знімка (атомарно)."""
+        for path, data in backup.items():
+            atomic_write_bytes(path, data)
+
     def tr(self, key):
         if self.app is not None:
             return self.app.tr(key)
@@ -302,88 +322,265 @@ class DeviceReplaceDialog(QDialog):
         # 6. ОБНОВЛЯЕМ КОНФИГУРАЦИЮ И БД
         # ============================================================
 
+        # try:
+
+        #     self._update_config_files(
+        #         old_sn,
+        #         new_sn,
+        #         old_device
+        #     )
+
+        #     self._update_database(
+        #         old_sn,
+        #         new_sn,
+        #         old_device
+        #     )
+        # config_backup = self._backup_config_files()
+
+        # try:
+        #     self._update_config_files(old_sn, new_sn, old_device)
+        #     self._update_database(old_sn, new_sn, old_device)
+        # except Exception as e:
+        #     error_text = str(e)
+
+        #     # 1. Повертаємо файли конфігурації (БД свою транзакцію вже відкотила)
+        #     try:
+        #         self._restore_config_files(config_backup)
+        #     except Exception as restore_error:
+        #         error_text += f"; відновлення конфігурації не вдалося: {restore_error}"
+        #     # БД свою транзакцію вже відкотила; повертаємо файли,
+        #     # щоб config.txt / hash.txt / cistern.json і БД
+        #     # залишились узгодженими (тест 17.5).
+        #     # try:
+        #     #     self._restore_config_files(config_backup)
+        #     # except Exception as restore_error:
+        #     #     e = f"{e}; відновлення конфігурації не вдалося: {restore_error}"
+
+        #     # self.ui.label_status.setText(
+        #     #     f"{self.tr("replace_error_config")} {e}"
+        #     # )
+        #     # self.ui.label_status.setStyleSheet(
+        #     #     "background-color: #f8d7da; color: #721c24;"
+        #     # )
+        #     # self.ui.btn_replace.setEnabled(True)
+        #     # return
+        #     try:
+        #         address_reverted = self.address_changer.change_address(
+        #             port,
+        #             target_address,
+        #             old_addr,
+        #             new_sn
+        #         )
+        #     except Exception as revert_error:
+        #         address_reverted = False
+        #         error_text += f"; {revert_error}"
+
+        #     if address_reverted:
+        #         error_text += (
+        #             f"\nНовому приладу {new_sn} повернуто адресу {old_addr}. "
+        #             f"Заміну можна повторити."
+        #         )
+        #         self.ui.btn_replace.setEnabled(True)
+        #     else:
+        #         error_text += (
+        #             f"\nУВАГА: прилад {new_sn} залишився на адресі {target_address}. "
+        #             f"Поверніть йому адресу {old_addr} службовою програмою "
+        #             f"і повторіть заміну."
+        #         )
+        #         # Повтор з цього діалогу не спрацює: на {old_addr} приладу немає
+        #         self.ui.btn_replace.setEnabled(False)
+
+        #     self.ui.label_status.setText(
+        #         f"{self.tr("replace_error_config")} {error_text}"
+        #     )
+        #     self.ui.label_status.setStyleSheet(
+        #         "background-color: #f8d7da; color: #721c24;"
+        #     )
+        #     return
+
+        #     # ========================================================
+        #     # 7. УВЕДОМЛЯЕМ BRIDGE О ЗАМЕНЕ
+        #     # ========================================================
+        #     #
+        #     # Специальная команда replacement существует ТОЛЬКО
+        #     # для детекторов цистерн ZB.
+        #     #
+        #     # Для настенного CZ вызывать её нельзя:
+        #     #
+        #     #     position_number CZ1
+        #     #
+        #     # иначе был бы интерпретирован Bridge как номер ZB1.
+        #     #
+        #     # Новый SN настенного детектора после перезапуска
+        #     # передаётся обычным CZ-пакетом.
+        #     # ========================================================
+        # try:
+        #     if (
+        #         self.app is not None
+        #         and old_device["location_type"] == "cistern"
+        #     ):
+        #         self.app._send_replacement_to_bridge(
+        #             old_device["position_number"],
+        #             int(new_sn)
+        #         )
+
+        #     # ========================================================
+        #     # 8. ЗАМЕНА ЗАВЕРШЕНА
+        #     # ========================================================
+        
+        #     self.ui.label_status.setText(
+        #         self.tr("replace_success")
+        #     )
+
+        #     self.ui.label_status.setStyleSheet(
+        #         "background-color: #d4edda; color: #155724;"
+        #     )
+
+        #     # Повторная замена в этом экземпляре диалога запрещается.
+        #     self.ui.btn_replace.setEnabled(False)
+
+        #     QMessageBox.information(
+        #         self,
+        #         self.tr("replace_success_title"),
+        #         (
+        #             # f"Замена прибора выполнена успешно.\n"
+        #             # f"Старый SN: {old_sn}\n"
+        #             # f"Новый SN: {new_sn}\n\n"
+        #             # f"Необходимо перезапустить программу."
+        #             f"{self.tr("replace_success_1")}\n"
+        #             f"{self.tr("replace_success_2")} {old_sn}\n"
+        #             f"{self.tr("replace_success_3")} {new_sn}\n\n"
+        #             f"{self.tr("replace_success_4")}"
+        #         )
+        #     )
+
+        # except Exception as e:
+
+        #     self.ui.label_status.setText(
+        #         #f"Ошибка при обновлении конфигурации: {e}"
+        #         f"{self.tr("replace_error_config")} {e}"
+        #     )
+
+        #     self.ui.label_status.setStyleSheet(
+        #         "background-color: #f8d7da; color: #721c24;"
+        #     )
+
+        #     self.ui.btn_replace.setEnabled(True)
+                # ============================================================
+        # 6. ОНОВЛЮЄМО КОНФІГУРАЦІЮ І БД
+        # ============================================================
+        # Якщо щось не вдалося — повертаємо файли зі знімка,
+        # а новому приладу — сервісну адресу (тест 17.5).
+        # ============================================================
+        config_backup = self._backup_config_files()
+
         try:
+            self._update_config_files(old_sn, new_sn, old_device)
+            self._update_database(old_sn, new_sn, old_device)
 
-            self._update_config_files(
-                old_sn,
-                new_sn,
-                old_device
+        except Exception as e:
+            error_text = str(e)
+
+            # 6.1. Файли конфігурації (БД свою транзакцію вже відкотила)
+            try:
+                self._restore_config_files(config_backup)
+            except Exception as restore_error:
+                error_text += "; " + self.tr("replace_restore_failed").format(
+                    error=restore_error
+                )
+
+            # 6.2. Повертаємо новому приладу сервісну адресу
+            try:
+                address_reverted = self.address_changer.change_address(
+                    port,
+                    target_address,
+                    old_addr,
+                    new_sn
+                )
+            except Exception as revert_error:
+                address_reverted = False
+                error_text += f"; {revert_error}"
+
+            if address_reverted:
+                error_text += "\n" + self.tr("replace_address_reverted").format(
+                    sn=new_sn,
+                    address=old_addr
+                )
+                self.ui.btn_replace.setEnabled(True)
+            else:
+                error_text += "\n" + self.tr("replace_address_not_reverted").format(
+                    sn=new_sn,
+                    current=target_address,
+                    service=old_addr
+                )
+                # Повтор з цього діалогу не спрацює: на сервісній адресі приладу немає
+                self.ui.btn_replace.setEnabled(False)
+
+            self.ui.label_status.setText(
+                f"{self.tr("replace_error_config")} {error_text}"
             )
-
-            self._update_database(
-                old_sn,
-                new_sn,
-                old_device
+            self.ui.label_status.setStyleSheet(
+                "background-color: #f8d7da; color: #721c24;"
             )
+            return
 
-            # ========================================================
-            # 7. УВЕДОМЛЯЕМ BRIDGE О ЗАМЕНЕ
-            # ========================================================
-            #
-            # Специальная команда replacement существует ТОЛЬКО
-            # для детекторов цистерн ZB.
-            #
-            # Для настенного CZ вызывать её нельзя:
-            #
-            #     position_number CZ1
-            #
-            # иначе был бы интерпретирован Bridge как номер ZB1.
-            #
-            # Новый SN настенного детектора после перезапуска
-            # передаётся обычным CZ-пакетом.
-            # ========================================================
+        # ============================================================
+        # 7. ПОВІДОМЛЯЄМО BRIDGE ПРО ЗАМІНУ
+        # ============================================================
+        # Команда replacement існує ЛИШЕ для детекторів цистерн ZB.
+        # Для CZ її викликати не можна: position_number CZ1 Bridge
+        # сприйняв би як ZB1. Новий SN CZ після перезапуску
+        # передається звичайним CZ-пакетом.
+        #
+        # На цьому етапі заміна вже записана у файли й БД.
+        # Помилка повідомлення Bridge НЕ скасовує заміну:
+        # після обов'язкового перезапуску Bridge отримає новий SN.
+        # ============================================================
+        bridge_error = None
 
-            if (
-                self.app is not None
-                and old_device["location_type"] == "cistern"
-            ):
+        if (
+            self.app is not None
+            and old_device["location_type"] == "cistern"
+        ):
+            try:
                 self.app._send_replacement_to_bridge(
                     old_device["position_number"],
                     int(new_sn)
                 )
+            except Exception as e:
+                bridge_error = e
 
-            # ========================================================
-            # 8. ЗАМЕНА ЗАВЕРШЕНА
-            # ========================================================
+        # ============================================================
+        # 8. ЗАМІНУ ЗАВЕРШЕНО
+        # ============================================================
+        # Повторна заміна в цьому екземплярі діалогу заборонена.
+        self.ui.btn_replace.setEnabled(False)
 
+        if bridge_error is None:
             self.ui.label_status.setText(
                 self.tr("replace_success")
             )
-
             self.ui.label_status.setStyleSheet(
                 "background-color: #d4edda; color: #155724;"
             )
-
-            # Повторная замена в этом экземпляре диалога запрещается.
-            self.ui.btn_replace.setEnabled(False)
-
-            QMessageBox.information(
-                self,
-                self.tr("replace_success_title"),
-                (
-                    # f"Замена прибора выполнена успешно.\n"
-                    # f"Старый SN: {old_sn}\n"
-                    # f"Новый SN: {new_sn}\n\n"
-                    # f"Необходимо перезапустить программу."
-                    f"{self.tr("replace_success_1")}\n"
-                    f"{self.tr("replace_success_2")} {old_sn}\n"
-                    f"{self.tr("replace_success_3")} {new_sn}\n\n"
-                    f"{self.tr("replace_success_4")}"
-                )
-            )
-
-        except Exception as e:
-
+        else:
             self.ui.label_status.setText(
-                #f"Ошибка при обновлении конфигурации: {e}"
-                f"{self.tr("replace_error_config")} {e}"
+                self.tr("replace_bridge_notify_failed").format(error=bridge_error)
             )
-
             self.ui.label_status.setStyleSheet(
-                "background-color: #f8d7da; color: #721c24;"
+                "background-color: #fff3cd; color: #856404;"
             )
 
-            self.ui.btn_replace.setEnabled(True)
+        QMessageBox.information(
+            self,
+            self.tr("replace_success_title"),
+            (
+                f"{self.tr("replace_success_1")}\n"
+                f"{self.tr("replace_success_2")} {old_sn}\n"
+                f"{self.tr("replace_success_3")} {new_sn}\n\n"
+                f"{self.tr("replace_success_4")}"
+            )
+        )
 
 
 

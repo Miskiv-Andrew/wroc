@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QApplication, QComboBox, QWidget, QGridLayout, QVB
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtCore import QFile, QThread, QMetaObject, QTimer , Qt, QObject, Signal, QDateTime, QProcess
 from devices.device_manager import DeviceManager
-from PySide6.QtGui import QAction, QPixmap, QActionGroup
+from PySide6.QtGui import QAction, QPixmap, QActionGroup, QIcon
 from PySide6.QtNetwork import QHostAddress
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -27,7 +27,11 @@ import json
 from modbus_bridge_client import ModBusBridgeClient
 
 
-
+def get_app_dir():
+    """Папка програми: поруч з exe в збірці, поруч з app.py при запуску з Python."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
 
 # ============================================================
 # ДІАЛОГ ВВОДУ ПАРОЛЯ
@@ -39,6 +43,8 @@ class PasswordDialog(QDialog):
     """
     def __init__(self, parent=None):
         super().__init__(parent)
+
+        self.language = self._load_language()
 
         # Заголовок і розмір вікна
         self.setWindowTitle(self.tr("password_window_title"))
@@ -81,8 +87,25 @@ class PasswordDialog(QDialog):
         # Якщо користувач натискає Enter у полі введення — це те саме, що натиснути OK
         self.password_input.returnPressed.connect(self.check_password)
     
+    @staticmethod
+    def _load_language():
+        """Читає мову інтерфейсу з config/settings.json."""
+        # settings_path = os.path.join(
+        #     os.path.dirname(os.path.abspath(__file__)),
+        #     "config",
+        #     "settings.json"
+        # )
+        settings_path = os.path.join(get_app_dir(), "config", "settings.json")
+        try:
+            with open(settings_path, "r", encoding="utf-8") as file:
+                language = json.load(file).get("language", "pl")
+        except (OSError, json.JSONDecodeError, AttributeError):
+            language = "pl"
+
+        return language if language in TRANSLATIONS else "pl"
+
     def tr(self, key):
-        return TRANSLATIONS["en"].get(key, key)
+        return TRANSLATIONS[self.language].get(key, key)
 
     def check_password(self):
         """
@@ -497,19 +520,41 @@ class DeviceCardBarrel(QWidget):
             except:
                 pass
     
+    # def set_spectrum_ui_enabled(self, enabled: bool):
+    #     if not hasattr(self, 'selector_graph') or self.selector_graph is None:
+    #         self.selector_graph = self.ui.findChild(QWidget, "selectorGraph")
+    #     if not hasattr(self, 'spectrum_widget') or self.spectrum_widget is None:
+    #         self.spectrum_widget = self.ui.findChild(QWidget, "spectrumWidget")
+    #     if self.selector_graph:
+    #         self.selector_graph.setEnabled(enabled)
+    #     if self.spectrum_widget:
+    #         self.spectrum_widget.setVisible(enabled)
+
     def set_spectrum_ui_enabled(self, enabled: bool):
-        if not hasattr(self, 'selector_graph') or self.selector_graph is None:
-            self.selector_graph = self.ui.findChild(QWidget, "selectorGraph")
-        if not hasattr(self, 'spectrum_widget') or self.spectrum_widget is None:
-            self.spectrum_widget = self.ui.findChild(QWidget, "spectrumWidget")
-        if not hasattr(self, 'histogram_widget') or self.histogram_widget is None:
-            self.histogram_widget = self.ui.findChild(QWidget, "histogramWidget")
-        if self.selector_graph:
-            self.selector_graph.setEnabled(enabled)
-        if self.spectrum_widget:
-            self.spectrum_widget.setVisible(enabled)
-        if self.histogram_widget:
-            self.histogram_widget.setVisible(enabled)
+        """
+        Вмикає/вимикає вкладку «Спектр».
+
+        spectrumWidget — це сторінка QTabWidget, тому її НЕ можна
+        показувати/ховати через setVisible(): це накладає сторінку
+        спектра поверх активної вкладки. Доступністю вкладки керує
+        сам QTabWidget.
+        """
+        tab_widget = self.ui.tabWidget
+        spectrum_page = self.ui.findChild(QWidget, "spectrumWidget")
+
+        if tab_widget is None or spectrum_page is None:
+            return
+
+        index = tab_widget.indexOf(spectrum_page)
+        if index < 0:
+            return
+
+        tab_widget.setTabEnabled(index, enabled)
+
+        # Якщо вкладку спектра вимкнули, а вона була відкрита —
+        # перемикаємося на вкладку активності
+        if not enabled and tab_widget.currentIndex() == index:
+            tab_widget.setCurrentIndex(0)
         
     def add_spectrum(self):
         self.spectrum = SpectrumWidget()
@@ -2367,7 +2412,7 @@ class DeviceCardBarrel(QWidget):
         self.threshold_value.setRange(0.0, 1_000_000_000_000.0)
         self.threshold_value.setDecimals(2)
         self.threshold_value.setSingleStep(100.0)
-        self.threshold_value.setSuffix(" Bq")
+        self.threshold_value.setSuffix(self.tr("bq_l"))
         self.threshold_value.valueChanged.connect(self._save_threshold)
         controls_layout.addWidget(self.threshold_value)
 
@@ -2607,6 +2652,10 @@ class DeviceCardBarrel(QWidget):
         self.ui.tabWidget.setTabText(1,self.tr("graph_spectre"))
         self.concentration_log_checkbox.setText(self.tr("log_scale"))
         self.threshold_enabled.setText(self.tr("show_threshold"))
+        for index in range(self.metric_selector.count()):
+            key = self.metric_selector.itemData(index)
+            self.metric_selector.setItemText(index, self.tr(key))
+
         self.plot_concentration_history()
         self.spectrum.plot()
         
@@ -3003,7 +3052,7 @@ class App(QObject):
         # мова 
         #self.language = "en"
         self.language_config = self.load_config()
-        self.language = self.language_config.get("language", "uk")
+        self.language = self.language_config.get("language", "pl")
         if self.language not in TRANSLATIONS:
             self.language = "uk"
 
@@ -3023,7 +3072,7 @@ class App(QObject):
             self.wall_save_interval = 1800
 
         # атрибут - объект для работы с базами данных
-        self.db_manager = DatabaseManager()
+        self.db_manager = DatabaseManager(translate=self.tr)
 
         self.db_manager.save_system_event(None, "app_start", self.tr("db_program_start"))
 
@@ -3185,7 +3234,7 @@ class App(QObject):
         self.GROUP_RESERVE_TC_EXTRAPOLATION_COEFF = 0.890899
 
         # --- Загальні константи ---
-        self.PAED_THRESHOLD = 50.0
+        self.PAED_THRESHOLD = 40.0 #(було 50.0, поки змінив на 40)
         self.DEAD_TIME_COEFF = 0.00002
         self.SPECTRUM_CHANNELS = 1023
 
@@ -3213,6 +3262,11 @@ class App(QObject):
         # Атрибут для хранения процесса C++ диспетчера
         self.bridge_process = None
 
+        # Допустима «дірка» в спектрі: один втрачений сегмент (~40 с)
+        # дозволений, як і було задумано; більше — цикл переривається.
+        self.SPECTRUM_GAP_ABS_S = 50.0
+        self.SPECTRUM_GAP_REL = 0.00          # або 2 % від часу циклу
+
         # --------------------------------------------------------------------
         # Екземпляр ModBusBridgeClient для зв'язку з C++ диспетчером
         # --------------------------------------------------------------------        
@@ -3224,7 +3278,6 @@ class App(QObject):
 
         # связывание кнопок и сигналов
         self.setup_connections()  
-
 
     def _setup_file_log(self):
         """
@@ -3412,7 +3465,11 @@ class App(QObject):
         saved_ip = self.language_config.get("plc_ip")
         if saved_ip:
             self.plc_ip_edit.setText(saved_ip)
-        self.plc_port_spin.setValue(int(self.language_config.get("plc_port", 502)))
+        #self.plc_port_spin.setValue(int(self.language_config.get("plc_port", 502)))
+        try:
+            self.plc_port_spin.setValue(int(self.language_config.get("plc_port", 502)))
+        except (TypeError, ValueError):
+            self.plc_port_spin.setValue(502)
 
 
         # --------------------------------------------------------------------
@@ -3461,7 +3518,8 @@ class App(QObject):
 
     def get_config_path(self):
         """Return the path to config/config.json."""
-        project_dir = os.path.dirname(os.path.abspath(__file__))
+        #project_dir = os.path.dirname(os.path.abspath(__file__))
+        project_dir = get_app_dir()
         config_dir = os.path.join(project_dir, "config")
 
         # Create config folder if it doesn't exist
@@ -3549,6 +3607,9 @@ class App(QObject):
         self.ui.plc_label.setText(self.tr("plc_label"))
         self.ui.bridge_label.setText(self.tr("bridge_label"))
         self.ui.btn_connect_plc.setText(self.tr("connect_plc"))
+        self.ui.actionLanguageEn.setText(self.tr("language_en"))
+        self.ui.actionLanguagePl.setText(self.tr("language_pl"))
+        self.ui.actionLanguageUk.setText(self.tr("language_uk"))
         
 
         # Show a checkmark beside the active language
@@ -3837,7 +3898,8 @@ class App(QObject):
         # --------------------------------------------------------------------
         # 2. Перевіряємо наявність виконуваного файлу
         # --------------------------------------------------------------------
-        executable = os.path.join("ModBusBridgeService_Runtime", "ModBusBridgeService.exe")
+        #executable = os.path.join("ModBusBridgeService_Runtime", "ModBusBridgeService.exe")
+        executable = os.path.abspath(os.path.join("ModBusBridgeService_Runtime", "ModBusBridgeService.exe"))
         if not os.path.exists(executable):
             self.ui.textEdit.append(f"{self.tr("error")}: {self.tr("file")} {executable} {self.tr("not_found")}")
             return False
@@ -3896,6 +3958,13 @@ class App(QObject):
         if not self.bridge_process.waitForStarted(3000):
             self.ui.textEdit.append(self.tr("bridge_start_error"))
             self.bridge_process = None
+            return False
+        
+        # Bridge при зайнятому порту 12345 завершується одразу (код 2).
+        # Чекаємо до 1,5 с: якщо процес уже завершився, до порту
+        # не підключаємось — інакше з'єднаємося з чужою програмою.
+        process = self.bridge_process        # on_bridge_finished обнулить атрибут
+        if process.waitForFinished(1500):
             return False
         
         self.ui.textEdit.append(self.tr("bridge_started_success"))
@@ -3993,6 +4062,13 @@ class App(QObject):
             # Bridge не відкрив порт 12345 — його тримає інша програма.
             self.ui.textEdit.append(self.tr("bridge_port_busy"))
             self._plc_connection_requested = False
+            # Клієнт міг підключитися до чужої програми на 12345.
+            # disconnect() — навмисне відключення: автоперепідключення не буде.
+            try:
+                self.modbus_client.disconnect()
+            except Exception:
+                pass
+            
             self.update_plc_indicators(plc_connected=False, bridge_connected=False)
             if self.btn_connect_plc is not None:
                 self.btn_connect_plc.setText(self.tr("connect_plc"))
@@ -4723,6 +4799,10 @@ class App(QObject):
             # Пользователь запросил связь с PLC.
             # Поэтому продолжаем попытки автоматически.
             # --------------------------------------------------------
+            # Порт 12345 зайнятий іншою програмою (Bridge вийшов з кодом 2):
+            # on_bridge_finished() уже повідомив оператора й скасував сеанс.
+            if not getattr(self, "_plc_connection_requested", False):
+                return
 
             self.ui.textEdit.append(
                 (
@@ -4743,56 +4823,73 @@ class App(QObject):
         # 7. ПОДКЛЮЧАЕМ PYTHON К BRIDGE
         # ============================================================
 
+        # self.ui.textEdit.append(
+        #     self.tr("bridge_connect_try")
+        # )
+
+        # max_attempts = 3
+        # attempt = 0
+        # connected = False
+
+        # while attempt < max_attempts:
+
+        #     attempt += 1
+
+        #     self.ui.textEdit.append(
+        #         (
+        #             f"[Bridge] {self.tr("bridge_try")} {attempt} "
+        #             f"{self.tr("from")} {max_attempts}..."
+        #         )
+        #     )
+
+        #     if self.modbus_client.connect_to_bridge():
+
+        #         connected = True
+        #         break
+
+        #     if attempt < max_attempts:
+
+        #         time.sleep(
+        #             1
+        #         )
+
+        # # ============================================================
+        # # 8. РЕЗУЛЬТАТ ПЕРВИЧНОГО TCP-ПОДКЛЮЧЕНИЯ
+        # # ============================================================
+
+        # if connected:
+
+        #     self.ui.textEdit.append(
+        #         self.tr("bridge_connected")
+        #     )
+
+        #     # connected дополнительно вызовет on_bridge_connected().
+
+        # else:
+
+        #     self.ui.textEdit.append(
+        #         (
+        #             self.tr("bridge_connection_fail")
+        #         )
+        #     )
+
+        #     self.update_plc_indicators(
+        #         plc_connected=False,
+        #         bridge_connected=False
+        #     )
         self.ui.textEdit.append(
             self.tr("bridge_connect_try")
         )
 
-        max_attempts = 3
-        attempt = 0
-        connected = False
-
-        while attempt < max_attempts:
-
-            attempt += 1
-
-            self.ui.textEdit.append(
-                (
-                    f"[Bridge] {self.tr("bridge_try")} {attempt} "
-                    f"{self.tr("from")} {max_attempts}..."
-                )
-            )
-
-            if self.modbus_client.connect_to_bridge():
-
-                connected = True
-                break
-
-            if attempt < max_attempts:
-
-                time.sleep(
-                    1
-                )
-
-        # ============================================================
-        # 8. РЕЗУЛЬТАТ ПЕРВИЧНОГО TCP-ПОДКЛЮЧЕНИЯ
-        # ============================================================
-
-        if connected:
-
+        if self.modbus_client.connect_to_bridge():
             self.ui.textEdit.append(
                 self.tr("bridge_connected")
             )
-
-            # connected дополнительно вызовет on_bridge_connected().
-
+            # connected додатково викличе on_bridge_connected().
         else:
-
             self.ui.textEdit.append(
-                (
-                    self.tr("bridge_connection_fail")
-                )
+                self.tr("bridge_reconnect_background")
             )
-
             self.update_plc_indicators(
                 plc_connected=False,
                 bridge_connected=False
@@ -4811,7 +4908,7 @@ class App(QObject):
         PLC считается доступным только после получения свежих
         результатов чтения fullness.
         """
-
+        self._bridge_offline_notified = False
         self._plc_connection_requested = True
 
         if self.btn_connect_plc is not None:
@@ -4837,12 +4934,16 @@ class App(QObject):
         # 2. СОЗДАЁМ МОНИТОР АКТУАЛЬНОСТИ PLC
         # ============================================================
 
-        if not hasattr(
-            self,
-            "_plc_fullness_last_seen"
-        ):
+        # if not hasattr(
+        #     self,
+        #     "_plc_fullness_last_seen"
+        # ):
 
-            self._plc_fullness_last_seen = {}
+        #     self._plc_fullness_last_seen = {}
+
+        # Нове підключення: дані попереднього сеансу (інший порт/IP,
+        # попередній запуск Bridge) не можуть підтверджувати зв'язок з PLC.
+        self._plc_fullness_last_seen = {}
 
         self._plc_stale_positions = set(
             range(1, 10)
@@ -5823,7 +5924,58 @@ class App(QObject):
             if isinstance(card, DeviceCardBarrel):
                 card.freeze_spectrum_timer()
 
+    def _abort_if_spectrum_incomplete(self, card, sn):
+        """
+        Порівнює час ПК від старту циклу з сумою часу сегментів,
+        який повідомив прилад. Якщо різниця більша за допустиму
+        (вимкнення живлення, перезавантаження приладу, серія втрачених
+        пакетів), цикл переривається і починається новий.
 
+        Повертає True, якщо цикл перервано.
+        """
+        start = card.spectrum_start_monotonic
+        if start is None:
+            return False
+
+        pc_time = time.monotonic() - start
+        dev_time = float(getattr(card, "total_acquisition_time", 0.0))
+        missing = pc_time - dev_time
+        allowed = max(self.SPECTRUM_GAP_ABS_S, self.SPECTRUM_GAP_REL * pc_time)
+
+        if missing <= allowed:
+            return False
+
+        # message = (
+        #     # f"ZB{card.posit_number} (SN {sn}): спектр неповний — "
+        #     # f"час приладу {dev_time:.0f} с, час ПК {pc_time:.0f} с "
+        #     # f"(не набиралось {missing:.0f} с). Цикл перервано, "
+        #     # f"буде розпочато новий."
+            
+        # )
+        message = self.tr("spectrum_incomplete").format(
+            position=card.posit_number,
+            sn=sn,
+            dev_time=dev_time,
+            pc_time=pc_time,
+            missing=missing,
+        )
+        self.ui.textEdit.append(message)
+
+        try:
+            device_id = self.db_manager.get_device_id(sn)
+            self.db_manager.save_system_event(device_id, "spectrum_reset", message)
+        except Exception:
+            pass
+
+        # Для групи A розрахунок спирається на те, що цикли йдуть
+        # підряд через 1 год. Після перерваного циклу це вже не так,
+        # тому історію розпаду починаємо заново (1-ша година: Tc недоступний).
+        if self.cistern_groups.get(card.posit_number) == "A":
+            card.clear_history()
+
+        card.reset_spectrum()
+        self.spectrum_cycle_finished.emit(sn)
+        return True
 
     def on_device_packet(self, packet):
         """
@@ -6405,6 +6557,17 @@ class App(QObject):
                         channels
                     )
                 )
+
+                #якщо прилад втрачав живлення або загубилося кілька сегментів — цикл перериваємо одразу, не чекаючи кінця години.
+                if self._abort_if_spectrum_incomplete(card, sn):
+                    return
+
+                # if card.spectrum_start_monotonic is not None:
+                #     pc_t = time.monotonic() - card.spectrum_start_monotonic
+                #     self.ui.textEdit.append(
+                #         f"[DIAG] ZB{card.posit_number}: сегмент {card.last_acquisition_time:.1f}, "
+                #         f"сума приладу {card.total_acquisition_time:.0f} с, ПК {pc_t:.0f} с"
+                #     )
 
                 # ----------------------------------------------------
                 # СОХРАНЯЕМ ТЕКУЩЕЕ ИЗМЕРЕНИЕ В БУФЕР БД
@@ -8710,7 +8873,7 @@ class App(QObject):
                         # f"для SN {serial_number}, CZ{position}. "
                         # "Передача в PLC буде виконана після "
                         # "відновлення Bridge."
-                        f"{self.tr("ui_ondevice_error_5_1")} {serial_number}, ZB{position}. "
+                        f"{self.tr("ui_ondevice_error_5_1")} {serial_number}, CZ{position}. "
                         f"{self.tr("ui_ondevice_error_5_2")}"
                     )
                 )
@@ -10081,7 +10244,8 @@ class App(QObject):
         f_extrapolation_coeff = 0.685175
         extrapolation_coeff = (
             0.890927
-        )
+         )
+        
 
         isotope_Tc = "99mTc"
         coeff_Tc = self.GROUP_RESERVE_COEFFICIENTS[
@@ -10210,6 +10374,21 @@ class App(QObject):
         history.setdefault("tc_last_valid", None)
         history.setdefault("tc_last_valid_hour", None)
         history.setdefault("tc_current_hour_mode", False)
+
+
+        # # Коефіцієнти розпаду за ФАКТИЧНИЙ час між циклами, а не за
+        # # «одну годину» (після перерваного циклу минає більше години).
+        # now_wall = time.time()
+        # prev_wall = history.get("last_cycle_walltime")
+        # elapsed_h = 1.0
+        # if prev_wall is not None:
+        #     elapsed_h = max(1.0, (now_wall - prev_wall) / 3600.0)
+        # history["last_cycle_walltime"] = now_wall
+
+        # f_extrapolation_coeff = 0.685175 ** elapsed_h
+        # extrapolation_coeff = (
+        #     0.890927 ** elapsed_h
+        # )
 
         # ============================================================
         # 4. НОВИЙ ГОДИННИЙ ЦИКЛ
@@ -12652,53 +12831,201 @@ class App(QObject):
 
 
 
+    # def _send_zb_data(self, zb_list):
+    #     """
+    #     Сохраняет и отправляет обновления ZB в ModBusBridgeService.
+
+    #     ВАЖНО:
+
+    #     Последнее известное состояние каждой позиции ZB сохраняется
+    #     локально независимо от того, подключён Bridge или нет.
+
+    #     Благодаря этому после временной потери соединения можно
+    #     повторно передать PLC актуальное состояние всех ZB.
+
+    #     Поддерживаются как:
+
+    #         - полные объекты ZB;
+    #         - частичные обновления, например:
+
+    #             {
+    #                 "number": 3,
+    #                 "ready_to_drain": 1
+    #             }
+
+    #             {
+    #                 "number": 3,
+    #                 "device_connection": 0
+    #             }
+
+    #     Частичное обновление объединяется с ранее сохранённым
+    #     состоянием этой позиции и не уничтожает остальные поля.
+    #     """
+
+    #     # ============================================================
+    #     # 1. ПРОВЕРЯЕМ ВХОДНЫЕ ДАННЫЕ
+    #     # ============================================================
+
+    #     if not isinstance(zb_list, list):
+    #         self.ui.textEdit.append(
+    #             #"[ZB] Помилка: очікується список даних ZB."
+    #             self.tr("ui_sendzb_error_1")
+    #         )
+    #         return False
+
+    #     if not zb_list:
+    #         return True
+
+    #     # ============================================================
+    #     # 2. СОЗДАЁМ КЭШ ПРИ ПЕРВОМ ИСПОЛЬЗОВАНИИ
+    #     # ============================================================
+
+    #     if not hasattr(self, "_bridge_zb_state"):
+    #         self._bridge_zb_state = {}
+
+    #     valid_updates = []
+
+    #     # ============================================================
+    #     # 3. ОБНОВЛЯЕМ ЛОКАЛЬНЫЙ СНИМОК ZB
+    #     # ============================================================
+
+    #     for update in zb_list:
+
+    #         if not isinstance(update, dict):
+    #             self.ui.textEdit.append(
+    #                 #"[ZB] Помилка: некоректний об'єкт ZB."
+    #                 self.tr("ui_sendzb_error_2")
+    #             )
+    #             continue
+
+    #         number = update.get("number")
+
+    #         try:
+    #             number = int(number)
+    #         except (TypeError, ValueError):
+    #             self.ui.textEdit.append(
+    #                 #"[ZB] Помилка: некоректний номер ZB."
+    #                 self.tr("ui_sendzb_error_3")
+    #             )
+    #             continue
+
+    #         if not 1 <= number <= 9:
+    #             self.ui.textEdit.append(
+    #                 #f"[ZB] Помилка: номер ZB{number} поза діапазоном 1..9."
+    #                 f"{self.tr("ui_sendzb_error_4")} {number} {self.tr("ui_sendzb_error_4_1")}"
+    #             )
+    #             continue
+
+    #         # --------------------------------------------------------
+    #         # Получаем уже известное состояние позиции.
+    #         # --------------------------------------------------------
+
+    #         current_state = dict(
+    #             self._bridge_zb_state.get(
+    #                 number,
+    #                 {"number": number}
+    #             )
+    #         )
+
+    #         # --------------------------------------------------------
+    #         # Объединяем частичное обновление с сохранённым состоянием.
+    #         # --------------------------------------------------------
+
+    #         current_state.update(update)
+
+    #         current_state["number"] = number
+
+    #         # --------------------------------------------------------
+    #         # Сохраняем полный актуальный снимок этой ZB.
+    #         # --------------------------------------------------------
+
+    #         self._bridge_zb_state[number] = current_state
+
+    #         # В текущую отправку передаём именно полученное обновление.
+    #         valid_updates.append(update)
+
+    #     if not valid_updates:
+    #         return
+
+    #     # ============================================================
+    #     # 4. ЕСЛИ BRIDGE НЕ ПОДКЛЮЧЁН
+    #     # ============================================================
+    #     #
+    #     # Данные уже сохранены в кэше.
+    #     #
+    #     # После восстановления соединения они будут автоматически
+    #     # повторно отправлены через _resync_bridge_state().
+    #     # ============================================================
+
+    #     if not self.is_bridge_connected():
+    #         self.ui.textEdit.append(
+    #             #"[ZB] Bridge не підключений, дані збережено для ресинхронізації"
+    #             self.tr("ui_sendzb_error_5")
+    #         )
+    #         self._bridge_offline_notified = True
+    #         return False
+
+    #     # ============================================================
+    #     # 5. ОТПРАВЛЯЕМ ТЕКУЩЕЕ ОБНОВЛЕНИЕ
+    #     # ============================================================
+
+    #     try:
+
+    #         if not self.modbus_client.send_zb(
+    #             valid_updates
+    #         ):
+
+    #             self.ui.textEdit.append(
+    #                 #"[ZB] Помилка при відправці даних"
+    #                 self.tr("ui_sendzb_error_6")
+    #             )
+    #             return False
+
+    #     except Exception as e:
+
+    #         self.ui.textEdit.append(
+    #             #f"[ZB] Виняток при відправці: {e}"
+    #             f"{self.tr("ui_sendzb_error_7")} {e}"
+    #         )
+    #         return False
+        
+    #     return True
+    
     def _send_zb_data(self, zb_list):
         """
-        Сохраняет и отправляет обновления ZB в ModBusBridgeService.
+        Зберігає та надсилає оновлення ZB у ModBusBridgeService.
 
-        ВАЖНО:
+        Останній відомий стан кожної позиції ZB зберігається локально
+        (_bridge_zb_state) незалежно від того, чи підключений Bridge.
+        Після відновлення з'єднання він повторно передається через
+        _resync_bridge_state().
 
-        Последнее известное состояние каждой позиции ZB сохраняется
-        локально независимо от того, подключён Bridge или нет.
+        Підтримуються повні об'єкти ZB і часткові оновлення, наприклад
+            {"number": 3, "device_connection": 0}
+        Часткове оновлення об'єднується з уже збереженим станом позиції.
 
-        Благодаря этому после временной потери соединения можно
-        повторно передать PLC актуальное состояние всех ZB.
-
-        Поддерживаются как:
-
-            - полные объекты ZB;
-            - частичные обновления, например:
-
-                {
-                    "number": 3,
-                    "ready_to_drain": 1
-                }
-
-                {
-                    "number": 3,
-                    "device_connection": 0
-                }
-
-        Частичное обновление объединяется с ранее сохранённым
-        состоянием этой позиции и не уничтожает остальные поля.
+        Повертає:
+            True  — дані передано в Bridge (або передавати нічого);
+            False — дані НЕ передано: помилка вхідних даних, Bridge
+                    не підключений або помилка надсилання.
+                    Коректні оновлення при цьому вже збережені в кеші.
         """
 
         # ============================================================
-        # 1. ПРОВЕРЯЕМ ВХОДНЫЕ ДАННЫЕ
+        # 1. ПЕРЕВІРЯЄМО ВХІДНІ ДАНІ
         # ============================================================
 
         if not isinstance(zb_list, list):
             self.ui.textEdit.append(
-                #"[ZB] Помилка: очікується список даних ZB."
                 self.tr("ui_sendzb_error_1")
             )
-            return
+            return False
 
         if not zb_list:
-            return
+            return True
 
         # ============================================================
-        # 2. СОЗДАЁМ КЭШ ПРИ ПЕРВОМ ИСПОЛЬЗОВАНИИ
+        # 2. СТВОРЮЄМО КЕШ ПРИ ПЕРШОМУ ВИКОРИСТАННІ
         # ============================================================
 
         if not hasattr(self, "_bridge_zb_state"):
@@ -12707,345 +13034,441 @@ class App(QObject):
         valid_updates = []
 
         # ============================================================
-        # 3. ОБНОВЛЯЕМ ЛОКАЛЬНЫЙ СНИМОК ZB
+        # 3. ОНОВЛЮЄМО ЛОКАЛЬНИЙ ЗНІМОК ZB
         # ============================================================
 
         for update in zb_list:
 
             if not isinstance(update, dict):
                 self.ui.textEdit.append(
-                    #"[ZB] Помилка: некоректний об'єкт ZB."
                     self.tr("ui_sendzb_error_2")
                 )
                 continue
 
-            number = update.get("number")
-
             try:
-                number = int(number)
+                number = int(update.get("number"))
             except (TypeError, ValueError):
                 self.ui.textEdit.append(
-                    #"[ZB] Помилка: некоректний номер ZB."
                     self.tr("ui_sendzb_error_3")
                 )
                 continue
 
             if not 1 <= number <= 9:
                 self.ui.textEdit.append(
-                    #f"[ZB] Помилка: номер ZB{number} поза діапазоном 1..9."
                     f"{self.tr("ui_sendzb_error_4")} {number} {self.tr("ui_sendzb_error_4_1")}"
                 )
                 continue
 
-            # --------------------------------------------------------
-            # Получаем уже известное состояние позиции.
-            # --------------------------------------------------------
-
+            # Об'єднуємо часткове оновлення з уже відомим станом позиції
             current_state = dict(
-                self._bridge_zb_state.get(
-                    number,
-                    {"number": number}
-                )
+                self._bridge_zb_state.get(number, {"number": number})
             )
-
-            # --------------------------------------------------------
-            # Объединяем частичное обновление с сохранённым состоянием.
-            # --------------------------------------------------------
-
             current_state.update(update)
-
             current_state["number"] = number
-
-            # --------------------------------------------------------
-            # Сохраняем полный актуальный снимок этой ZB.
-            # --------------------------------------------------------
 
             self._bridge_zb_state[number] = current_state
 
-            # В текущую отправку передаём именно полученное обновление.
-            valid_updates.append(update)
+            # У поточне надсилання передаємо саме отримане оновлення
+            valid_update = dict(update)
+            valid_update["number"] = number
+            valid_updates.append(valid_update)
 
         if not valid_updates:
-            return
+            return False
 
         # ============================================================
-        # 4. ЕСЛИ BRIDGE НЕ ПОДКЛЮЧЁН
+        # 4. BRIDGE НЕ ПІДКЛЮЧЕНИЙ
         # ============================================================
-        #
-        # Данные уже сохранены в кэше.
-        #
-        # После восстановления соединения они будут автоматически
-        # повторно отправлены через _resync_bridge_state().
+        # Дані вже збережено в кеші й буде передано після
+        # відновлення з'єднання (_resync_bridge_state()).
+        # Повідомлення виводимо один раз до наступного підключення,
+        # щоб не засмічувати журнал на кожному колі опитування.
         # ============================================================
 
         if not self.is_bridge_connected():
-            self.ui.textEdit.append(
-                #"[ZB] Bridge не підключений, дані збережено для ресинхронізації"
-                self.tr("ui_sendzb_error_5")
-            )
-            return
+            if not getattr(self, "_bridge_offline_notified", False):
+                self.ui.textEdit.append(
+                    self.tr("ui_sendzb_error_5")
+                )
+                self._bridge_offline_notified = True
+            return False
 
         # ============================================================
-        # 5. ОТПРАВЛЯЕМ ТЕКУЩЕЕ ОБНОВЛЕНИЕ
+        # 5. НАДСИЛАЄМО ПОТОЧНЕ ОНОВЛЕННЯ
         # ============================================================
 
         try:
-
-            if not self.modbus_client.send_zb(
-                valid_updates
-            ):
-
+            if not self.modbus_client.send_zb(valid_updates):
                 self.ui.textEdit.append(
-                    #"[ZB] Помилка при відправці даних"
                     self.tr("ui_sendzb_error_6")
                 )
+                return False
 
         except Exception as e:
-
             self.ui.textEdit.append(
-                #f"[ZB] Виняток при відправці: {e}"
                 f"{self.tr("ui_sendzb_error_7")} {e}"
             )
+            return False
+
+        return True
 
 
 
+    # def _send_cz_data(self, cz_list):
+    #     """
+    #     Сохраняет и отправляет обновления настенных детекторов CZ
+    #     в ModBusBridgeService.
+
+    #     Последнее известное состояние каждой позиции CZ сохраняется
+    #     даже при отсутствии соединения с Bridge.
+
+    #     После восстановления соединения сохранённые состояния
+    #     автоматически повторно передаются через
+    #     _resync_bridge_state().
+
+    #     ВАЖНО:
+
+    #     В системе существуют только:
+
+    #         CZ1
+    #         CZ2
+    #         CZ3
+
+    #     Поэтому номер CZ обязательно проверяется до помещения
+    #     данных в кэш и до отправки в Bridge.
+
+    #     Это предотвращает возможность записи Bridge в Modbus-адреса,
+    #     находящиеся за пределами предусмотренной области CZ.
+    #     """
+
+    #     # ============================================================
+    #     # 1. ПРОВЕРЯЕМ ВХОДНЫЕ ДАННЫЕ
+    #     # ============================================================
+
+    #     if not isinstance(cz_list, list):
+
+    #         self.ui.textEdit.append(
+    #             #"[CZ] Помилка: очікується список даних CZ."
+    #             self.tr("ui_sendcz_error_1")
+    #         )
+
+    #         return False
+
+    #     if not cz_list:
+    #         return True
+
+    #     # ============================================================
+    #     # 2. СОЗДАЁМ КЭШ ПРИ ПЕРВОМ ИСПОЛЬЗОВАНИИ
+    #     # ============================================================
+
+    #     if not hasattr(
+    #         self,
+    #         "_bridge_cz_state"
+    #     ):
+
+    #         self._bridge_cz_state = {}
+
+    #     valid_updates = []
+
+    #     # ============================================================
+    #     # 3. ПРОВЕРЯЕМ И СОХРАНЯЕМ КАЖДОЕ ОБНОВЛЕНИЕ
+    #     # ============================================================
+
+    #     for update in cz_list:
+
+    #         # --------------------------------------------------------
+    #         # Каждый элемент CZ должен быть JSON-совместимым словарём.
+    #         # --------------------------------------------------------
+
+    #         if not isinstance(
+    #             update,
+    #             dict
+    #         ):
+
+    #             self.ui.textEdit.append(
+    #                 #"[CZ] Помилка: некоректний об'єкт CZ."
+    #                 self.tr("ui_sendcz_error_2")
+    #             )
+
+    #             continue
+
+    #         # --------------------------------------------------------
+    #         # Номер CZ является обязательным.
+    #         # --------------------------------------------------------
+
+    #         number = update.get(
+    #             "number"
+    #         )
+
+    #         try:
+
+    #             number = int(
+    #                 number
+    #             )
+
+    #         except (TypeError, ValueError):
+
+    #             self.ui.textEdit.append(
+    #                 #"[CZ] Помилка: некоректний номер CZ."
+    #                 self.tr("ui_sendcz_error_3")
+    #             )
+
+    #             continue
+
+    #         # ========================================================
+    #         # 4. СТРОГАЯ ПРОВЕРКА CZ1-CZ3
+    #         # ========================================================
+    #         #
+    #         # В Bridge адрес вычисляется относительно номера CZ.
+    #         #
+    #         # Поэтому нельзя пропускать CZ0, CZ4 и любые другие
+    #         # значения за пределами физически предусмотренных
+    #         # CZ1-CZ3.
+    #         # ========================================================
+
+    #         if not 1 <= number <= 3:
+
+    #             self.ui.textEdit.append(
+    #                 (
+    #                     # "[CZ] Помилка: "
+    #                     # f"номер CZ{number} "
+    #                     # "поза допустимим діапазоном 1..3."
+    #                     f"{self.tr("ui_sendcz_error_4")}{number} {self.tr("ui_sendcz_error_4_1")}"
+    #                 )
+    #             )
+
+    #             continue
+
+    #         # ========================================================
+    #         # 5. ПОЛУЧАЕМ ПРЕДЫДУЩЕЕ СОСТОЯНИЕ CZ
+    #         # ========================================================
+
+    #         current_state = dict(
+    #             self._bridge_cz_state.get(
+    #                 number,
+    #                 {
+    #                     "number": number
+    #                 }
+    #             )
+    #         )
+
+    #         # ========================================================
+    #         # 6. ОБЪЕДИНЯЕМ ЧАСТИЧНОЕ ОБНОВЛЕНИЕ
+    #         # ========================================================
+    #         #
+    #         # Например:
+    #         #
+    #         #     {"number": 1, "device_connection": 0}
+    #         #
+    #         # изменит только состояние связи и не уничтожит
+    #         # сохранённые SN, PAED и температуру.
+    #         # ========================================================
+
+    #         current_state.update(
+    #             update
+    #         )
+
+    #         # Номер позиции всегда берём уже после нашей проверки.
+    #         current_state["number"] = number
+
+    #         # ========================================================
+    #         # 7. СОХРАНЯЕМ АКТУАЛЬНЫЙ СНИМОК CZ
+    #         # ========================================================
+
+    #         self._bridge_cz_state[
+    #             number
+    #         ] = current_state
+
+    #         # В обычной текущей отправке передаём только реально
+    #         # полученное обновление.
+    #         valid_update = dict(
+    #             update
+    #         )
+
+    #         valid_update["number"] = number
+
+    #         valid_updates.append(
+    #             valid_update
+    #         )
+
+    #     # ============================================================
+    #     # 8. ПОСЛЕ ПРОВЕРКИ НЕ ОСТАЛОСЬ ДАННЫХ
+    #     # ============================================================
+
+    #     if not valid_updates:
+    #         return
+
+    #     # ============================================================
+    #     # 9. BRIDGE ВРЕМЕННО ОТКЛЮЧЁН
+    #     # ============================================================
+    #     #
+    #     # Ничего не теряем.
+    #     #
+    #     # Кэш уже обновлён.
+    #     #
+    #     # После восстановления соединения:
+    #     #
+    #     #     on_bridge_connected()
+    #     #             ↓
+    #     #     _resync_bridge_state()
+    #     #
+    #     # повторно отправит последнее состояние CZ.
+    #     # ============================================================
+
+    #     if not self.is_bridge_connected():
+    #         if not getattr(self, "_bridge_offline_notified", False):
+    #             self.ui.textEdit.append(
+    #                 (
+    #                     # "[CZ] Bridge не підключений, "
+    #                     # "дані збережено для ресинхронізації"
+    #                     self.tr("ui_sendcz_error_5")
+    #                 )
+    #             )
+    #             self._bridge_offline_notified = True
+
+    #         return False
+
+    #     # ============================================================
+    #     # 10. ОТПРАВЛЯЕМ В BRIDGE
+    #     # ============================================================
+
+    #     try:
+
+    #         if not self.modbus_client.send_cz(
+    #             valid_updates
+    #         ):
+
+    #             self.ui.textEdit.append(
+    #                 #"[CZ] Помилка при відправці даних"
+    #                 self.tr("ui_sendcz_error_6")
+    #             )
+    #             return False
+
+    #     except Exception as e:
+
+    #         self.ui.textEdit.append(
+    #             (
+    #                 # "[CZ] Виняток при відправці: "
+    #                 # f"{e}"
+    #                 f"{self.tr("ui_sendcz_error_7")} {e}"
+    #             )
+    #         )
+    #         return False
+    #     return True
+    
     def _send_cz_data(self, cz_list):
         """
-        Сохраняет и отправляет обновления настенных детекторов CZ
-        в ModBusBridgeService.
+        Зберігає та надсилає оновлення настінних детекторів CZ
+        у ModBusBridgeService.
 
-        Последнее известное состояние каждой позиции CZ сохраняется
-        даже при отсутствии соединения с Bridge.
+        Останній відомий стан кожної позиції CZ зберігається локально
+        (_bridge_cz_state) навіть без з'єднання з Bridge і після
+        відновлення передається через _resync_bridge_state().
 
-        После восстановления соединения сохранённые состояния
-        автоматически повторно передаются через
-        _resync_bridge_state().
+        Допустимі лише CZ1–CZ3: Bridge обчислює адреси регістрів від
+        номера CZ, тож номер перевіряється до запису в кеш і надсилання.
 
-        ВАЖНО:
-
-        В системе существуют только:
-
-            CZ1
-            CZ2
-            CZ3
-
-        Поэтому номер CZ обязательно проверяется до помещения
-        данных в кэш и до отправки в Bridge.
-
-        Это предотвращает возможность записи Bridge в Modbus-адреса,
-        находящиеся за пределами предусмотренной области CZ.
+        Повертає:
+            True  — дані передано в Bridge (або передавати нічого);
+            False — дані НЕ передано (див. _send_zb_data()).
         """
 
         # ============================================================
-        # 1. ПРОВЕРЯЕМ ВХОДНЫЕ ДАННЫЕ
+        # 1. ПЕРЕВІРЯЄМО ВХІДНІ ДАНІ
         # ============================================================
 
         if not isinstance(cz_list, list):
-
             self.ui.textEdit.append(
-                #"[CZ] Помилка: очікується список даних CZ."
                 self.tr("ui_sendcz_error_1")
             )
-
-            return
+            return False
 
         if not cz_list:
-            return
+            return True
 
         # ============================================================
-        # 2. СОЗДАЁМ КЭШ ПРИ ПЕРВОМ ИСПОЛЬЗОВАНИИ
+        # 2. СТВОРЮЄМО КЕШ ПРИ ПЕРШОМУ ВИКОРИСТАННІ
         # ============================================================
 
-        if not hasattr(
-            self,
-            "_bridge_cz_state"
-        ):
-
+        if not hasattr(self, "_bridge_cz_state"):
             self._bridge_cz_state = {}
 
         valid_updates = []
 
         # ============================================================
-        # 3. ПРОВЕРЯЕМ И СОХРАНЯЕМ КАЖДОЕ ОБНОВЛЕНИЕ
+        # 3. ПЕРЕВІРЯЄМО Й ЗБЕРІГАЄМО КОЖНЕ ОНОВЛЕННЯ
         # ============================================================
 
         for update in cz_list:
 
-            # --------------------------------------------------------
-            # Каждый элемент CZ должен быть JSON-совместимым словарём.
-            # --------------------------------------------------------
-
-            if not isinstance(
-                update,
-                dict
-            ):
-
+            if not isinstance(update, dict):
                 self.ui.textEdit.append(
-                    #"[CZ] Помилка: некоректний об'єкт CZ."
                     self.tr("ui_sendcz_error_2")
                 )
-
                 continue
-
-            # --------------------------------------------------------
-            # Номер CZ является обязательным.
-            # --------------------------------------------------------
-
-            number = update.get(
-                "number"
-            )
 
             try:
-
-                number = int(
-                    number
-                )
-
+                number = int(update.get("number"))
             except (TypeError, ValueError):
-
                 self.ui.textEdit.append(
-                    #"[CZ] Помилка: некоректний номер CZ."
                     self.tr("ui_sendcz_error_3")
                 )
-
                 continue
 
-            # ========================================================
-            # 4. СТРОГАЯ ПРОВЕРКА CZ1-CZ3
-            # ========================================================
-            #
-            # В Bridge адрес вычисляется относительно номера CZ.
-            #
-            # Поэтому нельзя пропускать CZ0, CZ4 и любые другие
-            # значения за пределами физически предусмотренных
-            # CZ1-CZ3.
-            # ========================================================
-
+            # Строго CZ1–CZ3: інакше Bridge писав би поза областю CZ
             if not 1 <= number <= 3:
-
                 self.ui.textEdit.append(
-                    (
-                        # "[CZ] Помилка: "
-                        # f"номер CZ{number} "
-                        # "поза допустимим діапазоном 1..3."
-                        f"{self.tr("ui_sendcz_error_4")}{number} {self.tr("ui_sendcz_error_4_1")}"
-                    )
+                    f"{self.tr("ui_sendcz_error_4")}{number} {self.tr("ui_sendcz_error_4_1")}"
                 )
-
                 continue
 
-            # ========================================================
-            # 5. ПОЛУЧАЕМ ПРЕДЫДУЩЕЕ СОСТОЯНИЕ CZ
-            # ========================================================
-
+            # Об'єднуємо часткове оновлення з уже відомим станом позиції
+            # (наприклад, {"number": 1, "device_connection": 0} не стирає SN, ПАЕД, температуру)
             current_state = dict(
-                self._bridge_cz_state.get(
-                    number,
-                    {
-                        "number": number
-                    }
-                )
+                self._bridge_cz_state.get(number, {"number": number})
             )
-
-            # ========================================================
-            # 6. ОБЪЕДИНЯЕМ ЧАСТИЧНОЕ ОБНОВЛЕНИЕ
-            # ========================================================
-            #
-            # Например:
-            #
-            #     {"number": 1, "device_connection": 0}
-            #
-            # изменит только состояние связи и не уничтожит
-            # сохранённые SN, PAED и температуру.
-            # ========================================================
-
-            current_state.update(
-                update
-            )
-
-            # Номер позиции всегда берём уже после нашей проверки.
+            current_state.update(update)
             current_state["number"] = number
 
-            # ========================================================
-            # 7. СОХРАНЯЕМ АКТУАЛЬНЫЙ СНИМОК CZ
-            # ========================================================
+            self._bridge_cz_state[number] = current_state
 
-            self._bridge_cz_state[
-                number
-            ] = current_state
-
-            # В обычной текущей отправке передаём только реально
-            # полученное обновление.
-            valid_update = dict(
-                update
-            )
-
+            valid_update = dict(update)
             valid_update["number"] = number
-
-            valid_updates.append(
-                valid_update
-            )
-
-        # ============================================================
-        # 8. ПОСЛЕ ПРОВЕРКИ НЕ ОСТАЛОСЬ ДАННЫХ
-        # ============================================================
+            valid_updates.append(valid_update)
 
         if not valid_updates:
-            return
+            return False
 
         # ============================================================
-        # 9. BRIDGE ВРЕМЕННО ОТКЛЮЧЁН
-        # ============================================================
-        #
-        # Ничего не теряем.
-        #
-        # Кэш уже обновлён.
-        #
-        # После восстановления соединения:
-        #
-        #     on_bridge_connected()
-        #             ↓
-        #     _resync_bridge_state()
-        #
-        # повторно отправит последнее состояние CZ.
+        # 4. BRIDGE НЕ ПІДКЛЮЧЕНИЙ
         # ============================================================
 
         if not self.is_bridge_connected():
-
-            self.ui.textEdit.append(
-                (
-                    # "[CZ] Bridge не підключений, "
-                    # "дані збережено для ресинхронізації"
+            if not getattr(self, "_bridge_offline_notified", False):
+                self.ui.textEdit.append(
                     self.tr("ui_sendcz_error_5")
                 )
-            )
-
-            return
+                self._bridge_offline_notified = True
+            return False
 
         # ============================================================
-        # 10. ОТПРАВЛЯЕМ В BRIDGE
+        # 5. НАДСИЛАЄМО В BRIDGE
         # ============================================================
 
         try:
-
-            if not self.modbus_client.send_cz(
-                valid_updates
-            ):
-
+            if not self.modbus_client.send_cz(valid_updates):
                 self.ui.textEdit.append(
-                    #"[CZ] Помилка при відправці даних"
                     self.tr("ui_sendcz_error_6")
                 )
+                return False
 
         except Exception as e:
-
             self.ui.textEdit.append(
-                (
-                    # "[CZ] Виняток при відправці: "
-                    # f"{e}"
-                    f"{self.tr("ui_sendcz_error_7")} {e}"
-                )
+                f"{self.tr("ui_sendcz_error_7")} {e}"
             )
+            return False
+
+        return True
 
 
 
@@ -13582,7 +14005,9 @@ def main():
 
     # Отримуємо абсолютний шлях до каталогу,
     # в якому знаходиться поточний файл app.py.
-    application_dir = os.path.dirname(os.path.abspath(__file__))
+    #application_dir = os.path.dirname(os.path.abspath(__file__))
+    application_dir = get_app_dir()
+    os.chdir(application_dir)
 
     # Робимо цей каталог поточною робочою директорією.
     #
@@ -13600,6 +14025,10 @@ def main():
     # ============================================================
 
     app = QApplication(sys.argv)
+
+    icon_path = os.path.join(get_app_dir(), "_UI", "icons", "app.ico")
+    if os.path.exists(icon_path):
+        app.setWindowIcon(QIcon(icon_path))
 
     # ============================================================
     # 3. АВТОРИЗАЦІЯ
@@ -13623,7 +14052,6 @@ def main():
     # ============================================================
 
     window = App()
-    
     
     
     # Перед повним завершенням QApplication викликаємо cleanup(),

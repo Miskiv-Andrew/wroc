@@ -28,6 +28,9 @@ TRANSLATIONS = {
         "bridge_label": "Індикатор програми",
         "connect_plc": "Підключитись",
         "disconnect_plc": "Відключитись",
+        "language_uk": "Українська",
+        "language_pl": "Polski",
+        "language_en": "English",
 
 
         # UI devices
@@ -223,6 +226,16 @@ TRANSLATIONS = {
         "replace_success_2": "Старий SN:",
         "replace_success_3": "Новий SN:",
         "replace_success_4": "Необхідно перезапустити програму.",
+                "replace_restore_failed": "відновлення конфігурації не вдалося: {error}",
+        "replace_address_reverted": "Новому приладу {sn} повернуто адресу {address}. Заміну можна повторити.",
+        "replace_address_not_reverted": (
+            "УВАГА: прилад {sn} залишився на адресі {current}. "
+            "Поверніть йому адресу {service} службовою програмою і повторіть заміну."
+        ),
+        "replace_bridge_notify_failed": (
+            "Заміну виконано, але Bridge не повідомлено ({error}). "
+            "Перезапустіть програму — Bridge отримає новий SN після перезапуску."
+        ),
 
 
 
@@ -378,6 +391,7 @@ TRANSLATIONS = {
         "bridge_replacement_error": "[REPLACEMENT] Помилка при відправці заміни ZB",
         "bridge_replacement_exception": "[REPLACEMENT] Виняток при відправці заміни ZB",
         "bridge_port_busy": "Порт 12345 зайнятий іншою програмою. Bridge не запущено. Перевірте Диспетчер завдань.",
+        "bridge_reconnect_background": "[Bridge] Bridge ще запускається, підключення продовжиться у фоновому режимі",
 
         "dm_error_com": "Помилка отримання списку COM-портів:",
         "dm_error_rpii": "Не знайдено жодного розширювача портів RTII",
@@ -415,7 +429,7 @@ TRANSLATIONS = {
         "dm_spectre_failed_3times": "Не вдалося запустити набір спектру після 3 спроб.",
         "dm_spectre_start_short": "Відповідь StartSpectre занадто коротка.",
         "dm_error_mode": "Не вдалося визначити режим отриманої відповіді для SN ",
-        "dm_error_5times": "Прилад не відповів 5 разів поспіль.",
+        "dm_error_5times": "Прилад не відповів 10 разів поспіль.",
         "dm_error_device_silent": "Прилад не відповів ",
         "dm_error_device_silent_quantity": "кількість невідповідей:",
         "dm_error_internal": "Внутрішня помилка опитування: таймаут отримано без коректного поточного приладу.",
@@ -449,6 +463,30 @@ TRANSLATIONS = {
         "dm_error_data_command_current": "Отримано дані без визначеної поточної команди.",
         "dr_error_stop_replace_running": "Спочатку зупиніть систему, потім виконайте заміну приладу.",
 
+
+
+
+        "ac_found": "Знайдено прилад: SN {sn}",
+        "ac_port_error": "Помилка порту {port}: {error}",
+        "ac_not_found": "Новий прилад не знайдено",
+        "ac_already_at": "Прилад SN {sn} уже має адресу {address}",
+        "ac_address_busy": "Адресу {address} займає інший прилад: SN {sn}",
+        "ac_unexpected_sn": "На адресі {address} очікувався SN {expected}, отримано {received}",
+        "ac_write_incomplete": "Команду передано не повністю: {written}/{total} байт",
+        "ac_command_sent": "Надіслано команду зміни адреси {old} → {new}; перевірка нової адреси",
+        "ac_verified": "Підтверджено: SN {sn} на адресі {address}",
+        "ac_verify_attempt": "Перевірка {attempt}/{total}: адреса {address} повернула {sn}",
+        "ac_serial_error": "Помилка COM-порту {port}: {error}",
+        "ac_unexpected_error": "Непередбачена помилка зміни адреси: {error}",
+        "db_inactive_not_found": "Неактивний прилад не знайдено в БД: SN {sn}",
+        "db_config_row_mismatch": "Очікувався один рядок config.txt для {location} {position}, знайдено {count}",
+        "db_activate_failed": "Не вдалося активувати прилад: SN {sn}",
+        "spectrum_incomplete": (
+            "ZB{position} (SN {sn}): спектр неповний — "
+            "час приладу {dev_time:.0f} с, час ПК {pc_time:.0f} с "
+            "(не набиралось {missing:.0f} с). Цикл перервано, "
+            "буде розпочато новий."
+        ),
 
 
 
@@ -501,6 +539,9 @@ TRANSLATIONS = {
         "bridge_label": "Application Indicator",
         "connect_plc": "Connect",
         "disconnect_plc": "Disconnect",
+        "language_uk": "Ukrainian",
+        "language_pl": "Polski",
+        "language_en": "English",
 
         # UI devices
         "barrel_name": "Tank",
@@ -692,6 +733,16 @@ TRANSLATIONS = {
         "replace_success_2": "Old SN:",
         "replace_success_3": "New SN:",
         "replace_success_4": "The application must be restarted.",
+        "replace_restore_failed": "configuration restore failed: {error}",
+        "replace_address_reverted": "Device {sn} has been returned to address {address}. The replacement can be repeated.",
+        "replace_address_not_reverted": (
+            "WARNING: device {sn} remains at address {current}. "
+            "Set its address back to {service} using the service tool and repeat the replacement."
+        ),
+        "replace_bridge_notify_failed": (
+            "Replacement completed, but Bridge was not notified ({error}). "
+            "Restart the application — Bridge will receive the new SN after restart."
+        ),
 
         # ui_textedit
         "ui_search_started": "Searching for devices...",
@@ -841,6 +892,7 @@ TRANSLATIONS = {
         "bridge_replacement_error": "[REPLACEMENT] Error sending ZB replacement command",
         "bridge_replacement_exception": "[REPLACEMENT] Exception while sending ZB replacement command",
         "bridge_port_busy": "Port 12345 is in use by another program. Bridge has not started. Check Task Manager.",
+        "bridge_reconnect_background": "[Bridge] Bridge is still starting, connection will continue in the background",
 
 
         "dm_error_com": "Error retrieving the COM port list:",
@@ -879,7 +931,7 @@ TRANSLATIONS = {
         "dm_spectre_failed_3times": "Failed to start spectrum acquisition after 3 attempts.",
         "dm_spectre_start_short": "StartSpectre response is too short.",
         "dm_error_mode": "Failed to determine the mode of the received response for SN ",
-        "dm_error_5times": "The device failed to respond 5 consecutive times.",
+        "dm_error_5times": "The device failed to respond 10 consecutive times.",
         "dm_error_device_silent": "The device did not respond ",
         "dm_error_device_silent_quantity": "number of missed responses:",
         "dm_error_internal": "Internal polling error: timeout received without a valid current device.",
@@ -913,6 +965,28 @@ TRANSLATIONS = {
         "dm_error_data_command_current": "Data received without a defined current command.",
         "dr_error_stop_replace_running": "First, stop the system, then replace the device.",
 
+        "ac_found": "Device found: SN {sn}",
+        "ac_port_error": "Port error {port}: {error}",
+        "ac_not_found": "New device not found",
+        "ac_already_at": "Device SN {sn} is already at address {address}",
+        "ac_address_busy": "Address {address} is used by another device: SN {sn}",
+        "ac_unexpected_sn": "Expected SN {expected} at address {address}, received {received}",
+        "ac_write_incomplete": "Incomplete command write: {written}/{total} bytes",
+        "ac_command_sent": "Address change command sent {old} → {new}; verifying new address",
+        "ac_verified": "Verified: SN {sn} at address {address}",
+        "ac_verify_attempt": "Verification {attempt}/{total}: address {address} returned {sn}",
+        "ac_serial_error": "Serial port error on {port}: {error}",
+        "ac_unexpected_error": "Unexpected address-change error: {error}",
+        "db_inactive_not_found": "Inactive device not found in database: SN {sn}",
+        "db_config_row_mismatch": "Expected one config.txt row for {location} {position}; found {count}",
+        "db_activate_failed": "Could not activate device: SN {sn}",
+        "spectrum_incomplete": (
+            "ZB{position} (SN {sn}): incomplete spectrum — "
+            "device time {dev_time:.0f} s, PC time {pc_time:.0f} s "
+            "({missing:.0f} s not acquired). Cycle aborted, "
+            "a new one will be started."
+        ),
+
 
 
 
@@ -924,24 +998,24 @@ TRANSLATIONS = {
 
         # password
         "password_window_title": "Autoryzacja",
-        "password_title": "Wprowadź hasło, aby uzyskać dostęp do programu",
+        "password_title": "Wprowadź hasło dostępu do programu",
         "password_error_title": "Błąd",
-        "password_error_text": "Nieprawidłowe hasło. Spróbuj ponownie",
+        "password_error_text": "Nieprawidłowe hasło. Spróbuj ponownie.",
 
         # Menu
         "window_title": "Monitorowanie",
         "menu_devices": "Urządzenia",
-        "menu_find_devices": "Wyszukaj urządzenia",
-        "menu_start_system": "Uruchom system",
-        "menu_stop_system": "Zatrzymaj system",
+        "menu_find_devices": "Wyszukiwanie urządzeń",
+        "menu_start_system": "Start instalacji",
+        "menu_stop_system": "Zatrzymanie instalacji",
         "menu_intervals": "Ustawienia interwałów",
         "menu_device_replacement": "Wymiana urządzenia",
         "menu_database": "Baza danych",
-        "menu_open_database": "Otwórz bazę danych",
+        "menu_open_database": "Otwórz BD",
         "language_menu": "Język",
         "menu_info": "Pomoc",
         "menu_about_program": "O programie",
-        "ip_plc": "Adres IP sterownika PLC",
+        "ip_plc": "Adres IP PLC",
         "port": "Port",
         "address": "Adres",
         "connect_label": "Połączenie z PLC",
@@ -949,17 +1023,20 @@ TRANSLATIONS = {
         "bridge_label": "Wskaźnik programu",
         "connect_plc": "Połącz",
         "disconnect_plc": "Rozłącz",
+        "language_uk": "Ukraiński",
+        "language_pl": "Polski",
+        "language_en": "English",
 
         # UI devices
         "barrel_name": "Zbiornik",
         "paed_name": "MPRD",
         "group_A": "Diagnostyka",
-        "group_B": "Leczenie",
+        "group_B": "Terapia",
         "group_R": "REZERWA",
         "paed_values": "µSv/h",
         "temperature_name": "Temperatura",
-        "barrel_full": "Pełny",
-        "barrel_empty": "Pusty",
+        "barrel_full": "Napełniony",
+        "barrel_empty": "Nienapełniony",
         "table_isotope": "Izotop",
         "table_concentration": "Aktywność właściwa (Bq/kg)",
         "table_activity": "Aktywność (Bq)",
@@ -967,26 +1044,26 @@ TRANSLATIONS = {
         "graph_activity": "Wykres aktywności",
         "graph_spectre": "Wykres widma",
         "measure_start": "Początek pomiaru",
-        "measure_ongoing": "Czas, który upłynął",
-        "low_detector": "Detektor niskoczuły",
-        "high_detector": "Detektor wysokoczuły",
+        "measure_ongoing": "Czas trwania",
+        "low_detector": "Niskoczuły detektor",
+        "high_detector": "Wysokoczuły detektor",
         "result_validity": "Ważność wyników",
         "device_status": "Status",
-        "low_detector_wall": "<div style='line-height:80%'>Detektor<br>niskoczuły</div>",
-        "high_detector_wall": "<div style='line-height:80%'>Detektor<br>wysokoczuły</div>",
+        "low_detector_wall": "<div style='line-height:80%'>Niskoczuły<br>detektor</div>",
+        "high_detector_wall": "<div style='line-height:80%'>Wysokoczuły<br>detektor</div>",
         "result_validity_wall": "<div style='line-height:80%'>Ważność<br>wyników</div>",
         "device_status_wall": "<div style='line-height:80%'>Status<br></div>",
-        "status_normal": "Prawidłowy",
+        "status_normal": "Norma",
         "status_failure": "Awaria",
         "status_invalid": "Nieważny",
         "status_no_connection": "Brak połączenia",
         "status_crc_error": "Błąd CRC",
         "group_unknown": "Nieznana grupa",
-        "cistern_label": "Zbiornik nr",
-        "wall_label": "Detektor ścienny nr",
+        "cistern_label": "Zbiornik №",
+        "wall_label": "Ścienny №",
         "stat_bounds": "Granice statystyczne",
         "extrapolate": "Ekstrapolacja",
-        "threshold": "Dopuszczalny poziom",
+        "threshold": "Poziom dopuszczalny",
 
         "get_spectre_error": "Błąd: Otrzymano GetSpectre bez potwierdzonego StartSpectre dla SN",
         "spectre_reset": "Widmo, historia i poprzednie wyniki identyfikacji zostały zresetowane.",
@@ -995,7 +1072,7 @@ TRANSLATIONS = {
 
         "no_data": "Brak danych",
         "log_scale": "Skala logarytmiczna",
-        "show_threshold": "Dopuszczalny poziom aktywności",
+        "show_threshold": "Poziom dopuszczalnej aktywności",
         "concentration": "Aktywność właściwa",
         "activity": "Aktywność",
         "cancel_action": "Anuluj",
@@ -1010,14 +1087,14 @@ TRANSLATIONS = {
         "db_title": "Baza danych - przegląd danych",
         "db_tab_paed": "MPRD",
         "db_tab_activity": "Aktywność",
-        "db_tab_events": "Zdarzenia systemowe",
+        "db_tab_events": "Zdarzenia instalacji",
         "db_filters": "Filtry",
         "db_date_from": "Data od:",
         "db_date_to": "Data do:",
         "db_all_period": "Cały okres",
         "db_show": "Pokaż",
         "db_all": "Wszystkie",
-        "db_no_data": "Brak danych w wybranym okresie",
+        "db_no_data": "Brak danych za wybrany okres",
         "db_data_error": "błąd danych",
         "db_no_correct_data": "Brak prawidłowych danych do wyświetlenia wykresu",
         "db_export_no_data": "Brak danych do eksportu",
@@ -1038,17 +1115,17 @@ TRANSLATIONS = {
         "choose_cistern": "-- Wybierz zbiornik --",
         "devices_all": "-- Wszystkie urządzenia --",
         "event_type": "Typ zdarzenia",
-        "save_csv": "Eksportuj do CSV",
-        "save_png": "Zapisz wykres jako PNG",
-        "reset_filters": "Wyczyść filtry",
+        "save_csv": "Eksport CSV",
+        "save_png": "Zapisz wykres PNG",
+        "reset_filters": "Resetuj filtry",
 
         "warning": "Ostrzeżenie",
         "error": "Błąd",
         "error_parsing": "Błąd analizowania pakietu dla",
-        "db_low_fail": "Detektor niskoczuły: Awaria",
-        "db_low_ok": "Detektor niskoczuły: Prawidłowy",
-        "db_high_fail": "Detektor wysokoczuły: Awaria",
-        "db_high_ok": "Detektor wysokoczuły: Prawidłowy",
+        "db_low_fail": "Niskoczuły: Awaria",
+        "db_low_ok": "Niskoczuły: Norma",
+        "db_high_fail": "Wysokoczuły: Awaria",
+        "db_high_ok": "Wysokoczuły: Norma",
         "db_invalid": ", wynik jest nieprawidłowy",
 
         "db_choose_graph": "Wybór wykresu aktywności",
@@ -1063,19 +1140,19 @@ TRANSLATIONS = {
         "db_description": "Opis",
         "db_device_not_found": "Nie znaleziono urządzenia w bazie danych.",
         "db_start_date_error": "Data początkowa nie może być późniejsza niż data końcowa.",
-        "db_program_start": "Program został uruchomiony",
-        "db_program_stop": "Program został zatrzymany",
+        "db_program_start": "Program uruchomiony",
+        "db_program_stop": "Program zatrzymany",
         "cistern_full": "pełny",
         "cistern_emptied": "opróżniony",
 
         # Intervals
         "intervals_title": "Ustawienia interwałów",
-        "interval_spectrum": "Czas akwizycji widma, s",
-        "interval_db": "Interwał zapisu do bazy danych, min",
+        "interval_spectrum": "Czas akumulacji widma, s",
+        "interval_db": "Interwał zapisu do BD, min",
         "interval_zb": "Interwał wysyłania ZB, s",
         "interval_cz": "Interwał wysyłania CZ, s",
-        "interval_cistern_save": "Okres przechowywania danych zbiorników",
-        "interval_wall_save": "Okres przechowywania danych pomieszczenia",
+        "interval_cistern_save": "Czas zapisu danych zbiorników",
+        "interval_wall_save": "Czas zapisu danych pomieszczenia",
         "save": "Zapisz",
         "cancel": "Anuluj",
         "intervals_saved": "Ustawienia interwałów zostały zapisane",
@@ -1102,19 +1179,19 @@ TRANSLATIONS = {
         "replace_window_title": "Wymiana i aktywacja urządzeń",
         "replace_heading": "Zarządzanie urządzeniami",
         "replace_group": "1. Wymiana urządzenia",
-        "replace_old_device": "Urządzenie do wymiany (aktywne):",
+        "replace_old_device": "Urządzenie wymieniane (aktywne):",
         "location": "Lokalizacja:",
         "replace_new_device": "Nowe urządzenie (do wymiany)",
-        "new_sn": "Nowy numer seryjny:",
-        "find_new_device": "Wyszukaj nowe urządzenie",
+        "new_sn": "Nowy SN:",
+        "find_new_device": "Znajdź nowe urządzenie",
         "activate_group": "2. Aktywacja urządzenia",
         "inactive_device": "Nieaktywne urządzenie:",
-        "activate_device": "Aktywuj urządzenie",
+        "activate_device": "Aktywować urządzenie",
         "execute_replacement": "Wykonaj wymianę",
         "cistern": "Zbiornik",
         "room": "Detektor ścienny",
         "replace_searching": "Wyszukiwanie nowego urządzenia...",
-        "replace_searching_found": "Znaleziono nowe urządzenie. Kliknij „Wykonaj wymianę”, aby kontynuować.",
+        "replace_searching_found": "Znaleziono nowe urządzenie. Kliknij „Wykonaj wymianę”.",
         "replace_searching_not_found": "Nie znaleziono nowego urządzenia. Sprawdź połączenie.",
         "replace_old_not_chosen": "Nie wybrano starego urządzenia.",
         "replace_old_not_found": "Nie znaleziono starego urządzenia w konfiguracji.",
@@ -1122,7 +1199,7 @@ TRANSLATIONS = {
         "replace_identical_sn": "Stare i nowe urządzenie mają ten sam numer seryjny. Wymiana jest niemożliwa.",
         "replace_identical_error": "Błąd. Identyczne numery seryjne.",
         "replace_changing": "Zmiana adresu urządzenia...",
-        "replace_pending": "Adres urządzenia zostanie zmieniony.",
+        "replace_pending": "zostanie zmieniony adres urządzenia",
         "replace_error": "Błąd podczas zmiany adresu urządzenia. Spróbuj ponownie.",
         "replace_success": "Wymiana urządzenia zakończona. Należy ponownie uruchomić program.",
         "replace_success_title": "Sukces",
@@ -1140,6 +1217,16 @@ TRANSLATIONS = {
         "replace_success_2": "Stary SN:",
         "replace_success_3": "Nowy SN:",
         "replace_success_4": "Należy ponownie uruchomić program.",
+        "replace_restore_failed": "nie udało się przywrócić konfiguracji: {error}",
+        "replace_address_reverted": "Urządzeniu {sn} przywrócono adres {address}. Wymianę można powtórzyć.",
+        "replace_address_not_reverted": (
+            "UWAGA: urządzenie {sn} pozostało pod adresem {current}. "
+            "Przywróć mu adres {service} za pomocą programu serwisowego i powtórz wymianę."
+        ),
+        "replace_bridge_notify_failed": (
+            "Wymiana wykonana, ale Bridge nie został powiadomiony ({error}). "
+            "Uruchom ponownie program — Bridge otrzyma nowy SN po ponownym uruchomieniu."
+        ),
 
         # ui_textedit
         "ui_search_started": "Wyszukiwanie urządzeń...",
@@ -1289,6 +1376,7 @@ TRANSLATIONS = {
         "bridge_replacement_error": "[REPLACEMENT] Błąd podczas wysyłania polecenia wymiany ZB",
         "bridge_replacement_exception": "[REPLACEMENT] Wyjątek podczas wysyłania polecenia wymiany ZB",
         "bridge_port_busy": "Port 12345 jest używany przez inny program. Most (bridge) nie został uruchomiony. Sprawdź Menedżer zadań.",
+        "bridge_reconnect_background": "[Bridge] Bridge wciąż się uruchamia, połączenie będzie kontynuowane w tle",
 
 
         "dm_error_com": "Błąd pobierania listy portów COM:",
@@ -1327,7 +1415,7 @@ TRANSLATIONS = {
         "dm_spectre_failed_3times": "Nie udało się uruchomić akwizycji widma po 3 próbach.",
         "dm_spectre_start_short": "Odpowiedź StartSpectre jest zbyt krótka.",
         "dm_error_mode": "Nie udało się określić trybu otrzymanej odpowiedzi dla SN ",
-        "dm_error_5times": "Urządzenie nie odpowiedziało 5 razy z rzędu.",
+        "dm_error_5times": "Urządzenie nie odpowiedziało 10 razy z rzędu.",
         "dm_error_device_silent": "Urządzenie nie odpowiedziało ",
         "dm_error_device_silent_quantity": "liczba braku odpowiedzi:",
         "dm_error_internal": "Wewnętrzny błąd odpytywania: otrzymano timeout bez prawidłowego bieżącego urządzenia.",
@@ -1360,6 +1448,29 @@ TRANSLATIONS = {
         "dm_error_data_device_current": "Otrzymano dane bez prawidłowego bieżącego urządzenia.",
         "dm_error_data_command_current": "Otrzymano dane bez określonego bieżącego polecenia.",
         "dr_error_stop_replace_running": "Najpierw zatrzymaj system, a następnie wymień urządzenie.",
+
+        "ac_found": "Znaleziono urządzenie: SN {sn}",
+        "ac_port_error": "Błąd portu {port}: {error}",
+        "ac_not_found": "Nie znaleziono nowego urządzenia",
+        "ac_already_at": "Urządzenie SN {sn} ma już adres {address}",
+        "ac_address_busy": "Adres {address} jest zajęty przez inne urządzenie: SN {sn}",
+        "ac_unexpected_sn": "Pod adresem {address} oczekiwano SN {expected}, otrzymano {received}",
+        "ac_write_incomplete": "Polecenie wysłane niekompletnie: {written}/{total} bajtów",
+        "ac_command_sent": "Wysłano polecenie zmiany adresu {old} → {new}; weryfikacja nowego adresu",
+        "ac_verified": "Potwierdzono: SN {sn} pod adresem {address}",
+        "ac_verify_attempt": "Weryfikacja {attempt}/{total}: adres {address} zwrócił {sn}",
+        "ac_serial_error": "Błąd portu szeregowego {port}: {error}",
+        "ac_unexpected_error": "Nieoczekiwany błąd zmiany adresu: {error}",
+        "db_inactive_not_found": "Nie znaleziono nieaktywnego urządzenia w bazie: SN {sn}",
+        "db_config_row_mismatch": "Oczekiwano jednego wiersza config.txt dla {location} {position}, znaleziono {count}",
+        "db_activate_failed": "Nie udało się aktywować urządzenia: SN {sn}",
+
+        "spectrum_incomplete": (
+            "ZB{position} (SN {sn}): niekompletne widmo — "
+            "czas urządzenia {dev_time:.0f} s, czas PC {pc_time:.0f} s "
+            "(nie zbierano przez {missing:.0f} s). Cykl przerwany, "
+            "zostanie rozpoczęty nowy."
+        ),
 
 
 

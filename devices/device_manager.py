@@ -31,7 +31,7 @@ import json
 # Согласно актуальным алгоритмам WROCLAW:
 # спектральный анализ разрешается после снижения ПАЕД
 # до значения не выше 50 мкЗв/ч.
-PAED_THRESHOLD_FOR_SPECTRUM = 50.0
+PAED_THRESHOLD_FOR_SPECTRUM = 40.0 #(змінив з 50)
 
 class DeviceManager(QObject):
     # сигналы для связи с GUI

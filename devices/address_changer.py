@@ -18,6 +18,7 @@ class AddressChanger(QObject):
 
     def __init__(self, db_manager, translate):
         super().__init__()
+        self.tr = translate
         self.device_manager = DeviceManager(db_manager, translate)
     
     def find_new_device(self, addresses=[200, 201], timeout=0.5):
@@ -64,74 +65,20 @@ class AddressChanger(QObject):
                         
                         if serial_number:
                             self.found.emit(port_name, serial_number, addr)
-                            self.status.emit(f"Знайдено прилад: SN {serial_number}")
+                            #self.status.emit(f"{self.tr("ac_found")} SN {serial_number}")
+                            self.status.emit(self.tr("ac_found").format(sn=serial_number))
                             return (port_name, serial_number, addr)
                             
                 except serial.SerialException as e:
                     print(f"port={port_name}, serial error={e}")
-                    self.error.emit(f"Помилка порту {port_name}: {e}")
+                    #self.error.emit(f"{self.tr("ac_port_error")} {port_name}: {e}")
+                    self.error.emit(self.tr("ac_port_error").format(port=port_name, error=e))
                     continue
         
-        self.status.emit("Новий прилад не знайдено")
+        self.status.emit(self.tr("ac_not_found"))
         return (None, None, None)
     
    
-    # def change_address(self, port, old_address, new_address, expected_sn, timeout=1.0, retries=3):
-    #     for attempt in range(retries):
-    #         self.status.emit(f"[Спроба {attempt+1}/{retries}] Початок зміни адреси {old_address} -> {new_address}")
-            
-    #         try:
-    #             self.status.emit(f"[Спроба {attempt+1}] Відкриття порту {port}")
-    #             with serial.Serial(port, baudrate=19200, timeout=timeout) as ser:
-                    
-    #                 # Формуємо команду
-    #                 cmd = bytearray(COMMAND_CHANGE_ADDRESS.data)
-    #                 cmd[3] = old_address
-    #                 cmd[5] = new_address
-    #                 self.status.emit(f"[Спроба {attempt+1}] Сформовано команду: {cmd.hex()}")
-                    
-    #                 # Розрахунок CRC
-    #                 crc = self.device_manager.calc_crc(cmd)
-    #                 cmd.append(crc)
-    #                 self.status.emit(f"[Спроба {attempt+1}] Команда з CRC: {cmd.hex()}")
-                    
-    #                 # Відправка
-    #                 ser.write(cmd)
-    #                 self.status.emit(f"[Спроба {attempt+1}] Команду відправлено, очікування {timeout} сек")
-    #                 time.sleep(timeout)
-                    
-    #                 # Читання відповіді
-    #                 response = ser.read(COMMAND_CHANGE_ADDRESS.length)
-    #                 self.status.emit(f"[Спроба {attempt+1}] Отримано відповідь: {len(response)} байт, hex: {response.hex()}")
-                    
-    #                 if len(response) != COMMAND_CHANGE_ADDRESS.length:
-    #                     self.status.emit(f"[Спроба {attempt+1}] Неправильна довжина відповіді: очікувалось {COMMAND_CHANGE_ADDRESS.length}, отримано {len(response)}")
-    #                     continue
-                    
-    #                 # Перевірка CRC
-    #                 if not self.device_manager.verify_crc(bytearray(response)):
-    #                     self.status.emit(f"[Спроба {attempt+1}] Помилка CRC")
-    #                     continue
-    #                 self.status.emit(f"[Спроба {attempt+1}] CRC пройдено")
-                    
-    #                 # Перевірка адреси у відповіді
-    #                 self.status.emit(f"[Спроба {attempt+1}] response[3] = {response[3]}, очікувалось {old_address}")
-    #                 if response[3] != old_address:
-    #                     self.status.emit(f"[Спроба {attempt+1}] Неправильна адреса у відповіді")
-    #                     continue
-                    
-    #                 self.status.emit(f"[Спроба {attempt+1}] УСПІХ: адресу приладу {expected_sn} змінено з {old_address} на {new_address}")
-    #                 return True
-                    
-    #         except serial.SerialException as e:
-    #             self.status.emit(f"[Спроба {attempt+1}] Помилка порту: {e}")
-    #             continue
-    #         except Exception as e:
-    #             self.status.emit(f"[Спроба {attempt+1}] Непередбачена помилка: {e}")
-    #             continue
-        
-    #     self.status.emit(f"НЕВДАЧА: не вдалося змінити адресу після {retries} спроб")
-    #     return False
     def change_address(self, port, old_address, new_address, expected_sn, timeout=1.0, retries=3):
         expected_sn = str(expected_sn).strip()
 
@@ -153,21 +100,24 @@ class AddressChanger(QObject):
                 target_sn = read_serial_number(ser, new_address)
                 if target_sn == expected_sn:
                     self.status.emit(
-                        f"Verified SN {expected_sn} already at address {new_address}"
+                        #f"Verified SN {expected_sn} already at address {new_address}"
+                        self.tr("ac_already_at").format(sn=expected_sn, address=new_address)
                     )
                     return True
 
                 if target_sn is not None:
                     self.status.emit(
-                        f"Address {new_address} belongs to unexpected SN {target_sn}"
+                        #f"Address {new_address} belongs to unexpected SN {target_sn}"
+                        self.tr("ac_address_busy").format(address=new_address, sn=target_sn)
                     )
                     return False
 
                 current_sn = read_serial_number(ser, old_address)
                 if current_sn != expected_sn:
                     self.status.emit(
-                        f"Expected SN {expected_sn} at address {old_address}; "
-                        f"received {current_sn}"
+                        # f"Expected SN {expected_sn} at address {old_address}; "
+                        # f"received {current_sn}"
+                        self.tr("ac_unexpected_sn").format(address=old_address, expected=expected_sn, received=current_sn)
                     )
                     return False
 
@@ -180,13 +130,15 @@ class AddressChanger(QObject):
                 written = ser.write(cmd)
                 if written != len(cmd):
                     self.status.emit(
-                        f"Incomplete command write: {written}/{len(cmd)} bytes"
+                        #f"Incomplete command write: {written}/{len(cmd)} bytes"
+                        self.tr("ac_write_incomplete").format(written=written, total=len(cmd))
                     )
                     return False
 
                 self.status.emit(
-                    f"Sent address-change command {old_address} -> {new_address}; "
-                    "verifying new address"
+                    # f"Sent address-change command {old_address} -> {new_address}; "
+                    # "verifying new address"
+                    self.tr("ac_command_sent").format(old=old_address, new=new_address)
                 )
 
                 # Do not resend the change command: it may have succeeded without
@@ -197,19 +149,27 @@ class AddressChanger(QObject):
 
                     if found_sn == expected_sn:
                         self.status.emit(
-                            f"Verified SN {expected_sn} at address {new_address}"
+                            #f"Verified SN {expected_sn} at address {new_address}"
+                            self.tr("ac_verified").format(sn=expected_sn, address=new_address)
                         )
                         return True
 
                     self.status.emit(
-                        f"Verification {attempt}/{retries}: "
-                        f"address {new_address} returned {found_sn}"
+                        # f"Verification {attempt}/{retries}: "
+                        # f"address {new_address} returned {found_sn}"
+                        self.tr("ac_verify_attempt").format(attempt=attempt, total=retries, address=new_address, sn=found_sn)
                     )
 
         except serial.SerialException as error:
-            self.status.emit(f"Serial port error on {port}: {error}")
+            self.status.emit(
+                #f"Serial port error on {port}: {error}"
+                self.tr("ac_serial_error").format(port=port, error=error)
+                )
         except Exception as error:
-            self.status.emit(f"Unexpected address-change error: {error}")
+            self.status.emit(
+                #f"Unexpected address-change error: {error}"
+                self.tr("ac_unexpected_error").format(error=error)
+                )
 
         return False
     
