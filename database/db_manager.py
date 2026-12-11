@@ -6,6 +6,8 @@ import json
 import hashlib
 from   PySide6.QtCore import QTimer
 from   datetime import datetime, timedelta
+import re
+import shutil
 
 def atomic_write_bytes(path, data: bytes):
     """
@@ -33,6 +35,9 @@ def write_config_and_hash(config_bytes: bytes,
     atomic_write_bytes(hash_path, hash_bytes)
 
 class DatabaseManager:
+
+    SPECTRA_ROOT = os.path.join("export", "spectra")
+    _MONTH_DIR_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
     def __init__(self, db_path="data/clinic.db", translate=None):
         """
@@ -676,6 +681,49 @@ class DatabaseManager:
                 pass
 
             raise
+        # ------------------------------------------------------------
+        # Історія спектрів — та сама межа 5 років.
+        # Помилка тут не повинна впливати на очищення БД.
+        # ------------------------------------------------------------
+        try:
+            self.cleanup_old_spectra(five_years_ago_dt)
+        except Exception:
+            pass
+
+    def cleanup_old_spectra(self, cutoff_dt):
+        """
+        Видаляє теки export/spectra/ZB*/РРРР-ММ, у яких ВЕСЬ місяць
+        старший за cutoff_dt (та сама межа 5 років, що й для БД).
+        Теки поточного граничного місяця і новіші зберігаються.
+        Інші теки та файли не чіпаються.
+        """
+        root = self.SPECTRA_ROOT
+        if not os.path.isdir(root):
+            return []
+
+        cutoff_month = (cutoff_dt.year, cutoff_dt.month)
+        removed = []
+
+        for zb_name in os.listdir(root):
+            zb_dir = os.path.join(root, zb_name)
+            if not (os.path.isdir(zb_dir) and zb_name.startswith("ZB")):
+                continue
+
+            for month_name in os.listdir(zb_dir):
+                match = self._MONTH_DIR_RE.match(month_name)
+                month_dir = os.path.join(zb_dir, month_name)
+                if not match or not os.path.isdir(month_dir):
+                    continue
+
+                if (int(match.group(1)), int(match.group(2))) < cutoff_month:
+                    try:
+                        shutil.rmtree(month_dir)
+                        removed.append(month_dir)
+                    except OSError:
+                        # Файл відкритий/заблокований — спробуємо наступного разу
+                        pass
+
+        return removed
 
         
     def buffer_wall_measurement(

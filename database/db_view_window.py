@@ -9,7 +9,8 @@ from PySide6.QtGui import QStandardItemModel, QStandardItem
 
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
-
+from plot_tools import PlotInteractor, make_toolbar
+import sys
 from database.db_manager import DatabaseManager
 import json
 
@@ -101,6 +102,7 @@ class DBViewWindow(QMainWindow):
 
         self.ui.activityGraphLabel.setText(self.tr("db_choose_graph"))
         self.ui.activity_log_checkbox.setText(self.tr("log_scale"))
+        self.ui.paed_log_checkbox.setText(self.tr("log_scale"))
 
         self.ui.btn_apply_paed.setText(self.tr("db_show"))
         self.ui.btn_apply_activity.setText(self.tr("db_show"))
@@ -175,6 +177,12 @@ class DBViewWindow(QMainWindow):
             layout = plot_container.layout()
             if layout:
                 layout.addWidget(self.canvas_paed)
+                # self.toolbar_paed = make_toolbar(self.canvas_paed, plot_container)
+                # layout.insertWidget(0, self.toolbar_paed)
+        self.paed_interactor = PlotInteractor(
+            self.canvas_paed, self.ax_paed,
+            toolbar=None, keep_view_on_replot=False,
+        )
         
         # Вкладка Активность
         self.figure_activity = Figure(figsize=(8, 4))
@@ -189,6 +197,38 @@ class DBViewWindow(QMainWindow):
             layout = plot_container_activity.layout()
             if layout:
                 layout.addWidget(self.canvas_activity)
+                # self.toolbar_paed = make_toolbar(self.canvas_activity, plot_container)
+                # layout.insertWidget(0, self.toolbar_paed)
+        self.activity_interactor = PlotInteractor(
+            self.canvas_activity, self.ax_activity,
+            toolbar=None, keep_view_on_replot=False,
+        )
+
+    @staticmethod
+    def _excel_separators():
+        """
+        Десятковий знак і роздільник списку з регіональних налаштувань
+        Windows — саме їх Excel використовує при відкритті CSV.
+        """
+        decimal_point = QLocale.system().decimalPoint()
+        list_sep = None
+
+        if sys.platform == "win32":
+            try:
+                import winreg
+                with winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER,
+                    r"Control Panel\International",
+                ) as key:
+                    list_sep = winreg.QueryValueEx(key, "sList")[0]
+                    decimal_point = winreg.QueryValueEx(key, "sDecimal")[0]
+            except OSError:
+                pass
+
+        if not list_sep or len(list_sep) != 1:
+            list_sep = ";" if decimal_point == "," else ","
+
+        return decimal_point, list_sep
     
     def setup_connections(self):
         # Вкладка ПАЕД
@@ -199,6 +239,7 @@ class DBViewWindow(QMainWindow):
         self.ui.btn_export_png_paed.clicked.connect(lambda: self.export_png("paed"))
         self.ui.combo_location_type_paed.currentIndexChanged.connect(self.on_location_type_changed)
         self.ui.activity_log_checkbox.toggled.connect(lambda _checked: self.load_activity_data() )
+        self.ui.paed_log_checkbox.toggled.connect(lambda _checked: self.load_paed_data() )
         
         # Вкладка Активность
         self.ui.btn_apply_activity.clicked.connect(lambda: self.load_activity_data())
@@ -638,6 +679,7 @@ class DBViewWindow(QMainWindow):
 
         if not rows:
 
+            self.paed_interactor.begin_replot()
             self.ax_paed.clear()
 
             self.ax_paed.text(
@@ -647,7 +689,7 @@ class DBViewWindow(QMainWindow):
                 transform=self.ax_paed.transAxes,
                 ha="center"
             )
-
+            self.paed_interactor.end_replot()
             self.canvas_paed.draw()
 
             self.fill_paed_table([])
@@ -683,8 +725,9 @@ class DBViewWindow(QMainWindow):
         # ------------------------------------------------------------
         # 8. СТРОИМ ГРАФИК
         # ------------------------------------------------------------
-
+        self.paed_interactor.begin_replot()
         self.ax_paed.clear()
+        self.ax_paed.set_yscale("log" if self.ui.paed_log_checkbox.isChecked() else "linear")
 
         if timestamps:
 
@@ -695,6 +738,10 @@ class DBViewWindow(QMainWindow):
                 marker='o',
                 linewidth=1.5,
                 markersize=2,
+            )
+            self.paed_interactor.add_series(
+                timestamps, paed_values,
+                lambda i: f"{timestamps[i]:%d.%m.%Y %H:%M}\n{paed_values[i]:.2f} {self.tr('plot_paed_unit')}",
             )
 
             #self.ax_paed.set_xlabel("Час")
@@ -720,7 +767,7 @@ class DBViewWindow(QMainWindow):
                 transform=self.ax_paed.transAxes,
                 ha="center"
             )
-
+        self.paed_interactor.end_replot()
         self.canvas_paed.draw()
 
         # ------------------------------------------------------------
@@ -1412,11 +1459,13 @@ class DBViewWindow(QMainWindow):
             return
 
         if not rows:
+            self.activity_interactor.begin_replot()
             self.ax_activity.clear()
             self.ax_activity.text(
                 0.5, 0.5, self.tr("db_no_data"),
                 transform=self.ax_activity.transAxes, ha="center",
             )
+            self.activity_interactor.end_replot()
             self.canvas_activity.draw()
             self.fill_activity_table([])
             return
@@ -1473,7 +1522,7 @@ class DBViewWindow(QMainWindow):
 
                     records.append((tc_timestamp, {"99mTc": tc_value}))
                     isotopes.add("99mTc")
-
+        self.activity_interactor.begin_replot()
         self.ax_activity.clear()
         self.ax_activity.set_yscale(
             "log" if self.ui.activity_log_checkbox.isChecked() else "linear"
@@ -1498,18 +1547,25 @@ class DBViewWindow(QMainWindow):
                         markersize=2,
                         label=isotope,
                     )
+                    xs = [item[0] for item in series]
+                    ys = [item[1] for item in series]
+                    self.activity_interactor.add_series(
+                        xs, ys,
+                        lambda i, iso=isotope, xs=xs, ys=ys:
+                            f"{iso}\n{xs[i]:%d.%m.%Y %H:%M}\n{ys[i]:.4g}",
+                    )
 
             self.ax_activity.set_ylabel(ylabel)
             self.ax_activity.set_title(f"{ylabel} - {device_sn}")
             self.ax_activity.grid(True)
-            self.ax_activity.legend()
+            self.ax_activity.legend(fontsize='small')
             self.figure_activity.autofmt_xdate()
         else:
             self.ax_activity.text(
                 0.5, 0.5, self.tr("db_no_correct_data"),
                 transform=self.ax_activity.transAxes, ha="center",
             )
-
+        self.activity_interactor.end_replot()
         self.canvas_activity.draw()
         self.fill_activity_table(rows)
     
@@ -1722,7 +1778,12 @@ class DBViewWindow(QMainWindow):
                 activities = json.loads(row[2]) if row[2] else {}
                 concentrations = json.loads(row[3]) if row[3] else {}
                 if isinstance(activities, dict):
-                    for isotope, activity in activities.items():
+                    #for isotope, activity in activities.items():
+                    ordered = sorted(
+                        activities.items(),
+                        key=lambda item: item[0] == "99mTc",
+                    )
+                    for isotope, activity in ordered:
                         concentration = concentrations.get(isotope, "—")
                         composition_parts.append(
                             f"{isotope}: {max(0.0, float(activity)):.2f} {self.tr('bq')}, "
@@ -2147,8 +2208,9 @@ class DBViewWindow(QMainWindow):
             QMessageBox.warning(self, self.tr("error"), self.tr("db_export_no_data"))
             return
 
-        decimal_point = QLocale.system().decimalPoint()
-        delimiter = ";" if decimal_point == "," else ","
+        # decimal_point = QLocale.system().decimalPoint()
+        # delimiter = ";" if decimal_point == "," else ","
+        decimal_point, delimiter = self._excel_separators()
 
         def csv_cell(value):
             """Числа — з системним десятковим знаком, решта без змін."""

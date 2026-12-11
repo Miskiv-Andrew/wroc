@@ -70,12 +70,16 @@ TRANSLATIONS = {
         "stat_bounds": "Статистичні межі",
         "extrapolate": "Екстраполяція",
         "threshold": "Допустимий рівень",
+        "plot_channel": "Канал", 
+        "plot_counts": "Імпульсів", 
+        "plot_paed_unit": "мкЗв/год",
 
 
         "get_spectre_error": "Помилка: отримано GetSpectre без підтвердженого StartSpectre для SN",
         "spectre_reset": "Спектр, історію та попередні результати ідентифікації скинуто.",
         "error_system_event_save": "[DB] Помилка збереження системної події ",
         "error_sync_cist": "Помилка синхронізації ZB для SN", 
+        "error_saving_spectre": "не вдалося зберегти спектр в історію:",
 
 
         "no_data": "Немає даних",
@@ -580,11 +584,15 @@ TRANSLATIONS = {
         "stat_bounds": "Statistical Limits",
         "extrapolate": "Extrapolation",
         "threshold": "Permissible Level",
+        "plot_channel": "Channel", 
+        "plot_counts": "Counts", 
+        "plot_paed_unit": "µSv/h",
 
         "get_spectre_error": "Error: GetSpectre received without a confirmed StartSpectre for SN",
         "spectre_reset": "Spectrum, history, and previous identification results have been reset.",
         "error_system_event_save": "[DB] Error saving system event ",
         "error_sync_cist": "ZB synchronization error for SN",
+        "error_saving_spectre": "failed to save the spectrum to history:",
 
         "no_data": "No Data",
         "log_scale": "Logarithmic Scale",
@@ -1064,11 +1072,16 @@ TRANSLATIONS = {
         "stat_bounds": "Granice statystyczne",
         "extrapolate": "Ekstrapolacja",
         "threshold": "Poziom dopuszczalny",
+        "plot_channel": "Kanał", 
+        "plot_counts": "Impulsy", 
+        "plot_paed_unit": "µSv/h",
 
         "get_spectre_error": "Błąd: Otrzymano GetSpectre bez potwierdzonego StartSpectre dla SN",
         "spectre_reset": "Widmo, historia i poprzednie wyniki identyfikacji zostały zresetowane.",
         "error_system_event_save": "[DB] Błąd zapisywania zdarzenia systemowego ",
         "error_sync_cist": "Błąd synchronizacji ZB dla SN",
+        "error_saving_spectre": "nie udało się zapisać widma w historii:",
+        
 
         "no_data": "Brak danych",
         "log_scale": "Skala logarytmiczna",

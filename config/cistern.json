@@ -1,4 +1,31 @@
 {
+    "7": {
+        "full": false,
+        "isotopes": [
+            "131I",
+            "177Lu",
+            "90Y"
+        ],
+        "group": "B"
+    },
+    "8": {
+        "full": false,
+        "isotopes": [
+            "131I",
+            "177Lu",
+            "90Y"
+        ],
+        "group": "B"
+    },
+    "9": {
+        "full": false,
+        "isotopes": [
+            "131I",
+            "177Lu",
+            "90Y"
+        ],
+        "group": "B"
+    },
     "1": {
         "full": false,
         "isotopes": [
@@ -18,7 +45,7 @@
     "3": {
         "full": false,
         "isotopes": [
-            "133I",
+            "131I",
             "177Lu",
             "90Y",
             "18F",
@@ -29,16 +56,16 @@
     "4": {
         "full": false,
         "isotopes": [
-            "133I",
+            "131I",
             "177Lu",
             "90Y"
         ],
-        "group": "reserve"
+        "group": "B"
     },
     "5": {
         "full": false,
         "isotopes": [
-            "133I",
+            "131I",
             "177Lu",
             "90Y"
         ],
@@ -47,34 +74,7 @@
     "6": {
         "full": false,
         "isotopes": [
-            "133I",
-            "177Lu",
-            "90Y"
-        ],
-        "group": "B"
-    },
-    "7": {
-        "full": false,
-        "isotopes": [
-            "133I",
-            "177Lu",
-            "90Y"
-        ],
-        "group": "B"
-    },
-    "8": {
-        "full": false,
-        "isotopes": [
-            "133I",
-            "177Lu",
-            "90Y"
-        ],
-        "group": "B"
-    },
-    "9": {
-        "full": false,
-        "isotopes": [
-            "133I",
+            "131I",
             "177Lu",
             "90Y"
         ],

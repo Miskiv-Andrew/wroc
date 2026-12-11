@@ -18,7 +18,7 @@
     <item>
      <widget class="QTabWidget" name="tabWidget">
       <property name="currentIndex">
-       <number>1</number>
+       <number>0</number>
       </property>
       <widget class="QWidget" name="tabPaed">
        <attribute name="title">
@@ -35,50 +35,6 @@
             <widget class="QLabel" name="label_date_from_paed">
              <property name="text">
               <string>Дата від:</string>
-             </property>
-            </widget>
-           </item>
-           <item row="0" column="1">
-            <widget class="QDateTimeEdit" name="dateFrom_paed">
-             <property name="displayFormat">
-              <string>dd.MM.yyyy HH:mm</string>
-             </property>
-             <property name="calendarPopup">
-              <bool>true</bool>
-             </property>
-            </widget>
-           </item>
-           <item row="0" column="2">
-            <widget class="QLabel" name="label_date_to_paed">
-             <property name="text">
-              <string>Дата до:</string>
-             </property>
-             <property name="alignment">
-              <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-             </property>
-            </widget>
-           </item>
-           <item row="0" column="3">
-            <widget class="QDateTimeEdit" name="dateTo_paed">
-             <property name="displayFormat">
-              <string>dd.MM.yyyy HH:mm</string>
-             </property>
-             <property name="calendarPopup">
-              <bool>true</bool>
-             </property>
-            </widget>
-           </item>
-           <item row="0" column="4">
-            <widget class="QPushButton" name="btn_all_period_paed">
-             <property name="text">
-              <string>За весь період</string>
-             </property>
-            </widget>
-           </item>
-           <item row="1" column="0">
-            <widget class="QLabel" name="label_location_type_paed">
-             <property name="text">
-              <string>Тип розташування:</string>
              </property>
             </widget>
            </item>
@@ -101,7 +57,81 @@
              </item>
             </widget>
            </item>
-           <item row="1" column="2">
+           <item row="3" column="0">
+            <widget class="QLabel" name="label_group_paed">
+             <property name="text">
+              <string>Група:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="5">
+            <widget class="QComboBox" name="combo_device_paed">
+             <property name="enabled">
+              <bool>false</bool>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="7">
+            <widget class="QPushButton" name="btn_apply_paed">
+             <property name="text">
+              <string>Показати</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="7">
+            <spacer name="horizontalSpacer_group_paed_3">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>40</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item row="0" column="3">
+            <widget class="QLabel" name="label_date_to_paed">
+             <property name="text">
+              <string>Дата до:</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="5">
+            <spacer name="horizontalSpacer_group_paed_2">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>40</width>
+               <height>20</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_location_type_paed">
+             <property name="text">
+              <string>Тип розташування:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QDateTimeEdit" name="dateFrom_paed">
+             <property name="displayFormat">
+              <string>dd.MM.yyyy HH:mm</string>
+             </property>
+             <property name="calendarPopup">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="3">
             <widget class="QLabel" name="label_device_paed">
              <property name="text">
               <string>Прилад:</string>
@@ -111,28 +141,7 @@
              </property>
             </widget>
            </item>
-           <item row="1" column="3">
-            <widget class="QComboBox" name="combo_device_paed">
-             <property name="enabled">
-              <bool>false</bool>
-             </property>
-            </widget>
-           </item>
-           <item row="1" column="4">
-            <widget class="QPushButton" name="btn_apply_paed">
-             <property name="text">
-              <string>Показати</string>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="0">
-            <widget class="QLabel" name="label_group_paed">
-             <property name="text">
-              <string>Група:</string>
-             </property>
-            </widget>
-           </item>
-           <item row="2" column="1">
+           <item row="3" column="1">
             <widget class="QComboBox" name="combo_group_paed">
              <item>
               <property name="text">
@@ -156,7 +165,7 @@
              </item>
             </widget>
            </item>
-           <item row="2" column="2">
+           <item row="3" column="3">
             <spacer name="horizontalSpacer_group_paed">
              <property name="orientation">
               <enum>Qt::Orientation::Horizontal</enum>
@@ -169,31 +178,29 @@
              </property>
             </spacer>
            </item>
-           <item row="2" column="3">
-            <spacer name="horizontalSpacer_group_paed_2">
-             <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
+           <item row="0" column="7">
+            <widget class="QPushButton" name="btn_all_period_paed">
+             <property name="text">
+              <string>За весь період</string>
              </property>
-             <property name="sizeHint" stdset="0">
-              <size>
-               <width>40</width>
-               <height>20</height>
-              </size>
-             </property>
-            </spacer>
+            </widget>
            </item>
-           <item row="2" column="4">
-            <spacer name="horizontalSpacer_group_paed_3">
-             <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
+           <item row="0" column="5">
+            <widget class="QDateTimeEdit" name="dateTo_paed">
+             <property name="displayFormat">
+              <string>dd.MM.yyyy HH:mm</string>
              </property>
-             <property name="sizeHint" stdset="0">
-              <size>
-               <width>40</width>
-               <height>20</height>
-              </size>
+             <property name="calendarPopup">
+              <bool>true</bool>
              </property>
-            </spacer>
+            </widget>
+           </item>
+           <item row="3" column="2">
+            <widget class="QCheckBox" name="paed_log_checkbox">
+             <property name="text">
+              <string>CheckBox</string>
+             </property>
+            </widget>
            </item>
           </layout>
          </widget>

@@ -8,6 +8,7 @@ from devices.device_manager import DeviceManager
 from PySide6.QtGui import QAction, QPixmap, QActionGroup, QIcon
 from PySide6.QtNetwork import QHostAddress
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
+from matplotlib.backends.backend_qtagg import (FigureCanvasQTAgg as FigureCanvas,NavigationToolbar2QT as NavigationToolbar)
 from matplotlib.figure import Figure
 import matplotlib.dates as mdates
 import json, numpy as np
@@ -23,7 +24,7 @@ from PySide6.QtGui import QRegularExpressionValidator
 from database.db_manager import DatabaseManager
 from dialogs.device_replace_dialog import DeviceReplaceDialog
 import json
-
+from plot_tools import PlotInteractor, make_toolbar
 from modbus_bridge_client import ModBusBridgeClient
 
 
@@ -136,9 +137,37 @@ class SpectrumWidget(QWidget):
         self.canvas = FigureCanvas(self.figure)
 
         layout = QVBoxLayout(self)
+        #layout.addWidget(self.canvas)
+        # self.toolbar = make_toolbar(self.canvas, self)
+        # layout.addWidget(self.toolbar)
         layout.addWidget(self.canvas)
+
+
         self.ax = self.figure.add_subplot(111)
         self.data = []  # хранение текущих данных
+
+        self.interactor = PlotInteractor(
+            self.canvas, self.ax, toolbar=None,
+            on_reset=self.plot, keep_view_on_replot=True,
+        )
+
+        # # Hover annotation
+        # self.annotation = self.ax.annotate(
+        #     "",
+        #     xy=(0, 0),
+        #     xytext=(10, 10),
+        #     textcoords="offset points",
+        #     bbox=dict(boxstyle="round,pad=0.3", fc="yellow", alpha=0.8),
+        #     fontsize=9,
+        #     visible=False
+        # )
+
+        # # Обработчик движения мыши
+        # self.canvas.mpl_connect(
+        #     "motion_notify_event",
+        #     self.on_hover
+        # )
+
 
     def tr(self, key):
             if self.parent_app is not None:
@@ -151,12 +180,26 @@ class SpectrumWidget(QWidget):
         self.plot()
     
     def plot(self):
+        self.interactor.begin_replot()
         self.ax.clear()
+
+        # # Reuse annotation after clearing axes
+        # self.annotation = self.ax.annotate(
+        #     "",
+        #     xy=(0, 0),
+        #     xytext=(10, 10),
+        #     textcoords="offset points",
+        #     bbox=dict(boxstyle="round,pad=0.3", fc="yellow", alpha=0.8),
+        #     fontsize=9,
+        #     visible=False
+        # )
+
         if self.data and len(self.data) > 0:
             major_ticks = np.arange(0, len(self.data), 50)
             minor_ticks = np.arange(0, len(self.data), 10)
             # Отрисовка спектра (гистограмма или линейный график)
             self.ax.plot(self.data, linewidth=0.5)
+            
             self.ax.grid(visible=True, linestyle='--', color='gray', linewidth=0.5)
             self.ax.axvline(x=50, color='orange', linewidth=0.5, label='Tc99')
             self.ax.axvline(x=77, color='red', linewidth=0.5, label='Lu177')
@@ -166,12 +209,40 @@ class SpectrumWidget(QWidget):
             self.ax.set_xticks(minor_ticks, minor=True)
             self.ax.set_ylim(bottom=0)
             self.ax.set_xlim(left=0)
-            self.ax.legend()
+            self.ax.legend(loc='upper right', fontsize='small')
+            
+            data = list(self.data)
+            self.interactor.add_series(
+                range(len(data)), data,
+                lambda i: f"{self.tr('plot_channel')} {i}\n{self.tr('plot_counts')}: {data[i]:.0f}",
+            )
             #self.ax.set_xlabel("Канал")
             #self.ax.set_ylabel("Кількість імпульсів")
         else:
             self.ax.text(0.5, 0.5, self.tr("no_data"), transform=self.ax.transAxes, ha='center')
+        self.interactor.end_replot()
         self.canvas.draw()
+
+    # def on_hover(self, event):
+    #     if event.inaxes != self.ax or not self.data:
+    #         if self.annotation.get_visible():
+    #             self.annotation.set_visible(False)
+    #             self.canvas.draw_idle()
+    #         return
+
+    #     # Получаем ближайший индекс X
+    #     x = int(round(event.xdata))
+
+    #     if x < 0 or x >= len(self.data):
+    #         return
+
+    #     y = self.data[x]
+
+    #     self.annotation.xy = (x, y)
+    #     self.annotation.set_text(f"{self.tr("spectre_channel")}: {x}\n{self.tr("spectre_impulses")}: {y}")
+    #     self.annotation.set_visible(True)
+
+    #     self.canvas.draw_idle()
 
 class DeviceCardBarrel(QWidget):
     """
@@ -1281,7 +1352,7 @@ class DeviceCardBarrel(QWidget):
         isotope_code_map = {
             "18F": 3,
             "99mTc": 2,
-            "133I": 1,
+            "131I": 1,
             "177Lu": 4,
             "90Y": 5
         }
@@ -1927,27 +1998,63 @@ class DeviceCardBarrel(QWidget):
             exist_ok=True
         )
 
+        # export_total_spectrum = (
+        #     list(self.spectrum_buffer)
+        #     + [real_time]
+        # )
+
+        # with open(
+        #     os.path.join(
+        #         export_dir,
+        #         #"spectrum_total.txt"
+        #         f"spectrum_total_ZB{self.posit_number}.txt"
+        #     ),
+        #     "w"
+        # ) as f:
+
+        #     f.write(
+        #         "\n".join(
+        #             str(x)
+        #             for x
+        #             in export_total_spectrum
+        #         )
+        #     )
         export_total_spectrum = (
             list(self.spectrum_buffer)
-            + [real_time]
+            + [int(real_time)]
         )
+        spectrum_text = "\n".join(str(x) for x in export_total_spectrum)
 
+        # Останній спектр — як і раніше (перезаписується)
         with open(
-            os.path.join(
-                export_dir,
-                #"spectrum_total.txt"
-                f"spectrum_total_ZB{self.posit_number}.txt"
-            ),
-            "w"
+            os.path.join(export_dir, f"spectrum_total_ZB{self.posit_number}.txt"),
+            "w",
         ) as f:
+            f.write(spectrum_text)
 
-            f.write(
-                "\n".join(
-                    str(x)
-                    for x
-                    in export_total_spectrum
-                )
+        # Історія: окремий файл на кожен цикл, теки по місяцях
+        try:
+            now = QDateTime.currentDateTime()
+            history_dir = os.path.join(
+                export_dir,
+                "spectra",
+                f"ZB{self.posit_number}",
+                now.toString("yyyy-MM"),
             )
+            os.makedirs(history_dir, exist_ok=True)
+            history_name = (
+                f"spectrum_ZB{self.posit_number}_"
+                f"{now.toString('yyyy-MM-dd_HH-mm-ss')}.txt"
+            )
+            with open(os.path.join(history_dir, history_name), "w") as f:
+                f.write(spectrum_text)
+        except OSError as e:
+            # Помилка запису історії (диск повний тощо) не повинна
+            # зупиняти розрахунок і збереження результату в БД.
+            if self.parent_app is not None:
+                self.parent_app.ui.textEdit.append(
+                    f"ZB{self.posit_number}: {self.tr("error_saving_spectre")} {e}"
+                )
 
         components = result.get(
             "components",
@@ -2423,6 +2530,14 @@ class DeviceCardBarrel(QWidget):
         layout.addWidget(self.concentration_canvas)
 
         self.concentration_ax = self.concentration_figure.add_subplot(111)
+        # self.concentration_toolbar = make_toolbar(self.concentration_canvas, concentration_widget)
+        # layout.insertWidget(layout.indexOf(self.concentration_canvas), self.concentration_toolbar)
+        self.concentration_interactor = PlotInteractor(
+            self.concentration_canvas, self.concentration_ax,
+            toolbar=None,
+            on_reset=self.plot_concentration_history,
+            keep_view_on_replot=False,   # при зміні ізотопу/метрики — повний вигляд
+        )
         self.plot_concentration_history()
 
     def _save_threshold(self, _value=None):
@@ -2488,7 +2603,7 @@ class DeviceCardBarrel(QWidget):
         value_key, lower_key, upper_key, y_label, series_label = (
             metric_config[metric]
         )
-
+        self.concentration_interactor.begin_replot()
         self.concentration_ax.clear()
         self.concentration_ax.set_yscale(
             "log" if self.concentration_log_checkbox.isChecked() else "linear"
@@ -2503,6 +2618,7 @@ class DeviceCardBarrel(QWidget):
                 ha="center",
                 va="center",
             )
+            self.concentration_interactor.end_replot()
             self.concentration_canvas.draw()
             return
 
@@ -2613,9 +2729,20 @@ class DeviceCardBarrel(QWidget):
             mdates.DateFormatter("%d-%m %H:%M")
         )
         self.concentration_ax.grid(True, alpha=0.3)
-        self.concentration_ax.legend()
+        #self.concentration_ax.legend(loc='upper right', fontsize='small')
         self.concentration_figure.autofmt_xdate()
         self.concentration_figure.tight_layout()
+        unit = self.tr("bq") if metric == "activity" else self.tr("bq_l")
+        self.concentration_interactor.add_series(
+            dates, values,
+            lambda i: (
+                f"{dates[i]:%d-%m %H:%M}\n"
+                f"{values[i]:.4g} {unit}\n"
+                f"[{lower[i]:.3g} … {upper[i]:.3g}]"
+                + ("" if measured[i] else f"\n{self.tr('extrapolate')}")
+            ),
+        )
+        self.concentration_interactor.end_replot()
         self.concentration_canvas.draw()
     
     def retranslate_values(self):
@@ -3054,15 +3181,15 @@ class App(QObject):
         self.language_config = self.load_config()
         self.language = self.language_config.get("language", "pl")
         if self.language not in TRANSLATIONS:
-            self.language = "uk"
+            self.language = "pl"
 
         # Інтервали збереження в БД: читаємо з налаштувань, інакше типові значення
         try:
             self.cistern_save_interval = int(
-                self.language_config.get("cistern_save_interval", 3600)
+                self.language_config.get("cistern_save_interval", 1800)
             )
         except (TypeError, ValueError):
-            self.cistern_save_interval = 3600
+            self.cistern_save_interval = 1800
 
         try:
             self.wall_save_interval = int(
@@ -3187,54 +3314,54 @@ class App(QObject):
         self.GROUP_A_TC_THRESHOLD = 0.95
 
         # --- Група B (цистерни 4-9) ---
-        self.GROUP_B_ISOTOPES = ["133I", "177Lu", "90Y"]
+        self.GROUP_B_ISOTOPES = ["131I", "177Lu", "90Y"]
         self.GROUP_B_WINDOWS = {
-            "133I": (90, 150),
+            "131I": (90, 150),
             "177Lu": (62, 88),
             "90Y": (371, 820)
         }
         self.GROUP_B_COEFFICIENTS = {
-            "133I": 86.3,
+            "131I": 86.3,
             "177Lu": 570.0,
             "90Y": 1.0
         }
         self.GROUP_B_SIGMA = {
-            "133I": 2,
+            "131I": 2,
             "177Lu": 2,
             "90Y": 2
         }
-        self.GROUP_B_ORDER = ["90Y", "133I", "177Lu"]
+        self.GROUP_B_ORDER = ["90Y", "131I", "177Lu"]
 
         # --- Група RESERVE (цистерна 3) ---
-        self.GROUP_RESERVE_ISOTOPES = ["18F", "99mTc", "133I", "177Lu", "90Y"]
+        self.GROUP_RESERVE_ISOTOPES = ["18F", "99mTc", "131I", "177Lu", "90Y"]
         self.GROUP_RESERVE_WINDOWS = {
             "18F": (159, 202),
             "99mTc": (25, 61),
-            "133I": (90, 150),
+            "131I": (90, 150),
             "177Lu": (62, 88),
             "90Y": (371, 820)
         }
         self.GROUP_RESERVE_COEFFICIENTS = {
             "18F": 47.0,
             "99mTc": 20.6,
-            "133I": 86.3,
+            "131I": 86.3,
             "177Lu": 570.0,
             "90Y": 1.0
         }
         self.GROUP_RESERVE_SIGMA = {
             "18F": 2,
             "99mTc": 1,
-            "133I": 2,
+            "131I": 2,
             "177Lu": 2,
             "90Y": 2
         }
-        self.GROUP_RESERVE_ORDER = ["90Y", "133I", "177Lu", "18F", "99mTc"]
+        self.GROUP_RESERVE_ORDER = ["90Y", "131I", "177Lu", "18F", "99mTc"]
         self.GROUP_RESERVE_BASE_I_WINDOW = (115, 148)
         self.GROUP_RESERVE_TC_DELAY_HOURS = 6
         self.GROUP_RESERVE_TC_EXTRAPOLATION_COEFF = 0.890899
 
         # --- Загальні константи ---
-        self.PAED_THRESHOLD = 40.0 #(було 50.0, поки змінив на 40)
+        self.PAED_THRESHOLD = 50.0 #(було 50.0, поки змінив на 40)
         self.DEAD_TIME_COEFF = 0.00002
         self.SPECTRUM_CHANNELS = 1023
 
@@ -3247,7 +3374,7 @@ class App(QObject):
         self.READY_TO_DRAIN_A_TC_ACTIVITY_LIMIT = 10_000_000     # Бк
         self.READY_TO_DRAIN_A_TC_CONCENTRATION_LIMIT = 100_000   # Бк/л
 
-        # Група B (133I, 177Lu, 90Y)
+        # Група B (131I, 177Lu, 90Y)
         self.READY_TO_DRAIN_B_I_ACTIVITY_LIMIT = 1_000_000       # Бк
         self.READY_TO_DRAIN_B_I_CONCENTRATION_LIMIT = 100_000    # Бк/л
         self.READY_TO_DRAIN_B_LU_ACTIVITY_LIMIT = 10_000_000     # Бк
@@ -3319,7 +3446,8 @@ class App(QObject):
         original_append = text_edit.append
 
         def append_and_log(text):
-            original_append(text)
+            stamp = QDateTime.currentDateTime().toString("dd.MM.yyyy HH:mm:ss")
+            original_append(f"[{stamp}] {text}")
             try:
                 logger.info(str(text))
             except Exception:
@@ -3606,7 +3734,11 @@ class App(QObject):
         self.ui.connect_label.setText(self.tr("connect_label"))
         self.ui.plc_label.setText(self.tr("plc_label"))
         self.ui.bridge_label.setText(self.tr("bridge_label"))
-        self.ui.btn_connect_plc.setText(self.tr("connect_plc"))
+        #self.ui.btn_connect_plc.setText(self.tr("connect_plc"))
+        plc_active = getattr(self, "_plc_connection_requested", False)
+        self.ui.btn_connect_plc.setText(
+            self.tr("disconnect_plc") if plc_active else self.tr("connect_plc")
+        )
         self.ui.actionLanguageEn.setText(self.tr("language_en"))
         self.ui.actionLanguagePl.setText(self.tr("language_pl"))
         self.ui.actionLanguageUk.setText(self.tr("language_uk"))
@@ -5942,7 +6074,7 @@ class App(QObject):
         missing = pc_time - dev_time
         allowed = max(self.SPECTRUM_GAP_ABS_S, self.SPECTRUM_GAP_REL * pc_time)
 
-        if missing <= allowed:
+        if abs(missing) <= allowed:
             return False
 
         # message = (
@@ -6394,16 +6526,17 @@ class App(QObject):
                 # Локальный флаг карточки синхронизируем с фактом
                 # успешного запуска спектрального накопления.
                 
+                card.reset_spectrum()
                 card.start_spectrum_display()
                 card.spectrum_active = True
 
-                self.ui.textEdit.append(
-                    (
-                        # "Початок збору спектру "
-                        # f"для SN {sn}."
-                        f"{self.tr("ui_spectre_started")} {sn}"
-                    )
-                )
+                # self.ui.textEdit.append(
+                #     (
+                #         # "Початок збору спектру "
+                #         # f"для SN {sn}."
+                #         f"{self.tr("ui_spectre_started")} {sn}"
+                #     )
+                # )
 
             # ========================================================
             # GET SPECTRE
@@ -9640,14 +9773,14 @@ class App(QObject):
 
         Ізотопи:
             - 90Y
-            - 133I
+            - 131I
             - 177Lu
 
         Алгоритм виконується строго в послідовності:
 
             1. 90Y по ARR_2.
             2. Масштабування базового спектра I-131 по зоні 90–150.
-            3. Розрахунок 133I по масштабованому спектру ARR_3.
+            3. Розрахунок 131I по масштабованому спектру ARR_3.
             4. Формування ARR_4 = ARR_2 - ARR_3.
             5. Розрахунок 177Lu по ARR_4.
 
@@ -9667,7 +9800,7 @@ class App(QObject):
             - від'ємні значення ARR_2, ARR_3, ARR_4, площ та активностей
             допустимі та НЕ обрізаються до нуля;
 
-            - для статистичних меж 133I під квадратним коренем
+            - для статистичних меж 131I під квадратним коренем
             використовується сума каналів 90–150 з ARR_2,
             відповідно до контрольного Excel консультанта;
 
@@ -9765,10 +9898,10 @@ class App(QObject):
             detected_Y = "НЕМАЄ"
 
         # ============================================================
-        # 2. 133I — БАЗОВИЙ СПЕКТР
+        # 2. 131I — БАЗОВИЙ СПЕКТР
         # ============================================================
 
-        isotope_I = "133I"
+        isotope_I = "131I"
         window_I = self.GROUP_B_WINDOWS[isotope_I]
         coeff_I = self.GROUP_B_COEFFICIENTS[isotope_I]
         sigma_I = self.GROUP_B_SIGMA[isotope_I]
@@ -9861,10 +9994,10 @@ class App(QObject):
             return None
 
         # ============================================================
-        # 5. ПЛОЩА ТА МЕЖІ 133I
+        # 5. ПЛОЩА ТА МЕЖІ 131I
         # ============================================================
 
-        # Центральна площа 133I визначається вже по ARR_3.
+        # Центральна площа 131I визначається вже по ARR_3.
         sum_I_clean = self._calculate_window_sum(
             arr3,
             window_I[0],
@@ -9983,9 +10116,9 @@ class App(QObject):
             "group": "B",
 
             # Порядок тут залишаємо сумісним з поточним GUI / Bridge.
-            "isotopes": ["133I", "177Lu", "90Y"],
+            "isotopes": ["131I", "177Lu", "90Y"],
 
-            "133I": {
+            "131I": {
                 "activity": activity_I,
                 "concentration": conc_I,
                 "activity_upper": activity_I_upper,
@@ -10111,7 +10244,7 @@ class App(QObject):
         Ізотопи:
 
             - 90Y
-            - 133I
+            - 131I
             - 177Lu
             - 18F
             - 99mTc
@@ -10143,7 +10276,7 @@ class App(QObject):
                 ↓
                 ARR_3
                 ↓
-                133I
+                131I
                 ↓
                 ARR_4 = ARR_2 - ARR_3
                 ↓
@@ -10158,7 +10291,7 @@ class App(QObject):
         - масштабування базового спектра:
                 115...150;
 
-        - кінцева площа 133I:
+        - кінцева площа 131I:
                 90...150;
 
         - статистична складова:
@@ -10853,7 +10986,7 @@ class App(QObject):
                 "isotopes": [
                     "18F",
                     "99mTc",
-                    "133I",
+                    "131I",
                     "177Lu",
                     "90Y"
                 ],
@@ -10862,7 +10995,7 @@ class App(QObject):
 
                 "99mTc": tc_data,
 
-                "133I": dict(unavailable),
+                "131I": dict(unavailable),
                 "177Lu": dict(unavailable),
                 "90Y": dict(unavailable),
 
@@ -10993,10 +11126,10 @@ class App(QObject):
         )
 
         # ============================================================
-        # 9. 133I — БАЗОВИЙ СПЕКТР
+        # 9. 131I — БАЗОВИЙ СПЕКТР
         # ============================================================
 
-        isotope_I = "133I"
+        isotope_I = "131I"
 
         # Кінцеве вікно активності I.
         window_I = self.GROUP_RESERVE_WINDOWS[
@@ -11103,7 +11236,7 @@ class App(QObject):
             )
 
         # ============================================================
-        # 12. КІНЦЕВИЙ 133I — 90...150
+        # 12. КІНЦЕВИЙ 131I — 90...150
         # ============================================================
 
         sum_I_clean = (
@@ -11439,7 +11572,7 @@ class App(QObject):
                 "isotopes": [
                     "18F",
                     "99mTc",
-                    "133I",
+                    "131I",
                     "177Lu",
                     "90Y"
                 ],
@@ -11448,7 +11581,7 @@ class App(QObject):
 
                 "99mTc": tc_data,
 
-                "133I": {
+                "131I": {
                     "available": True,
                     "activity": activity_I,
                     "concentration": conc_I,
@@ -12093,7 +12226,7 @@ class App(QObject):
             "isotopes": [
                 "18F",
                 "99mTc",
-                "133I",
+                "131I",
                 "177Lu",
                 "90Y"
             ],
@@ -12102,7 +12235,7 @@ class App(QObject):
 
             "99mTc": tc_data,
 
-            "133I": {
+            "131I": {
                 "available": True,
 
                 "activity": activity_I,
@@ -13596,7 +13729,7 @@ class App(QObject):
                         (
                             # "[Bridge] Ресинхронізація CZ завершена: "
                             # f"{len(cz_snapshot)} позицій."
-                            f" {self.tr("bridge_resync_cz_complete")} {len(zb_snapshot)} {self.tr("bridge_resync_position")}."
+                            f" {self.tr("bridge_resync_cz_complete")} {len(cz_snapshot)} {self.tr("bridge_resync_position")}."
                         )
                     )
 
@@ -13735,7 +13868,7 @@ class App(QObject):
                 "concentration": 100.0
             },
 
-            "133I": {
+            "131I": {
                 "activity": 1_000_000.0,
                 "concentration": 10.0
             },
@@ -13765,7 +13898,7 @@ class App(QObject):
         elif group == "B":
 
             required_isotopes = (
-                "133I",
+                "131I",
                 "177Lu",
                 "90Y"
             )
@@ -13778,7 +13911,7 @@ class App(QObject):
             required_isotopes = (
                 "18F",
                 "99mTc",
-                "133I",
+                "131I",
                 "177Lu",
                 "90Y"
             )
