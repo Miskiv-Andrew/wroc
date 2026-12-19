@@ -32,6 +32,7 @@ import json
 # спектральный анализ разрешается после снижения ПАЕД
 # до значения не выше 50 мкЗв/ч.
 PAED_THRESHOLD_FOR_SPECTRUM = 50.0 #(змінив з 50)
+DB_PAED_MAX_ACCURACY_PERCENT = 15
 
 class DeviceManager(QObject):
     # сигналы для связи с GUI
@@ -2306,6 +2307,13 @@ class DeviceManager(QObject):
                 "Некоректний тип даних GetSpectre."
             )
 
+        CH_START = 6                        # старт від спектру
+        CH_IN_PACKET = 1024                 # фізично в пакеті
+        CH_BYTES = 4                        # 4 байти на канал
+        TIME_OFF = CH_START + CH_IN_PACKET * CH_BYTES   # 4102
+        PAED_OFF = TIME_OFF + 2                          # 4104
+        ACC_OFF = PAED_OFF + 4                           # 4108
+        TEST_OFF = ACC_OFF + 1                           # 4109
         # ============================================================
         # 2. ПРОВЕРКА МИНИМАЛЬНОЙ ДЛИНЫ
         # ============================================================
@@ -2331,14 +2339,13 @@ class DeviceManager(QObject):
 
         for i in range(1023):
 
-            offset = 6 + i * 2
-
-            low_byte = data[offset]
-            high_byte = data[offset + 1]
+            offset = 6 + i * 4
 
             value = (
-                (high_byte << 8)
-                | low_byte
+                data[offset]
+                | (data[offset + 1] << 8)
+                | (data[offset + 2] << 16)
+                | (data[offset + 3] << 24)
             )
 
             channels.append(value)
@@ -2347,10 +2354,11 @@ class DeviceManager(QObject):
         # 4. ВРЕМЯ НАБОРА ТЕКУЩЕГО УЧАСТКА
         # ============================================================
 
-        acquisition_time = struct.unpack(
-            "<H",
-            data[2054:2056]
-        )[0]
+        # acquisition_time = struct.unpack(
+        #     "<H",
+        #     data[2054:2056]
+        # )[0]
+        acquisition_time = struct.unpack_from("<H", data, TIME_OFF)[0]
 
         # Для передачи в GUI сохраняется существующий формат:
         #
@@ -2362,14 +2370,15 @@ class DeviceManager(QObject):
         # 5. ПАЕД
         # ============================================================
 
-        paed_raw = struct.unpack(
-            "<I",
-            data[2056:2060]
-        )[0]
+        # paed_raw = struct.unpack(
+        #     "<I",
+        #     data[2056:2060]
+        # )[0]
+        paed_raw = struct.unpack_from("<I", data, PAED_OFF)[0]
 
-        accuracy = data[2060]
+        accuracy = data[ACC_OFF]
 
-        test_byte = data[2061]
+        test_byte = data[TEST_OFF]
 
         if test_byte & 0x80:
             paed_value = paed_raw * 0.1
@@ -3111,9 +3120,16 @@ class DeviceManager(QObject):
             # 12. ЗАПУСКАЕМ TIMEOUT ТОЛЬКО ПОСЛЕ УСПЕШНОЙ ЗАПИСИ
             # ========================================================
 
-            self.error_timer.start(
-                self.timeout_interval_ms
-            )
+            timeout_ms = self.timeout_interval_ms
+            if self.last_command in (COMMAND_START_SIMPLE_SPECTRE,
+                                     COMMAND_GET_SIMPLE_SPECTRE):
+                # час передачі пакета + запас 3 с
+                transfer_ms = self.last_command.length * 10 * 1000 // 19200
+                timeout_ms = transfer_ms + 3000          # ≈ 5.1 с
+            self.error_timer.start(timeout_ms)
+            # self.error_timer.start(
+            #     self.timeout_interval_ms
+            # )
 
         # ============================================================
         # 13. ЛЮБАЯ ОШИБКА ОДНОГО ПРИБОРА

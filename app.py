@@ -4,7 +4,7 @@ import sys
 from PySide6.QtWidgets import QApplication, QComboBox, QWidget, QGridLayout, QVBoxLayout, QPushButton, QLabel, QSizePolicy, QSpacerItem, QDialog, QLineEdit, QMessageBox, QHBoxLayout, QSpinBox, QDoubleSpinBox, QMenu, QCheckBox, QTableWidget, QTableWidgetItem, QHeaderView
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtCore import QFile, QThread, QMetaObject, QTimer , Qt, QObject, Signal, QDateTime, QProcess
-from devices.device_manager import DeviceManager
+from devices.device_manager import (DeviceManager, DB_PAED_MAX_ACCURACY_PERCENT)
 from PySide6.QtGui import QAction, QPixmap, QActionGroup, QIcon
 from PySide6.QtNetwork import QHostAddress
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
@@ -295,6 +295,7 @@ class DeviceCardBarrel(QWidget):
         # Для хранения последних значений
         self.last_paed = 0.0
         self.last_paed_from_spectrum = 0.0
+        self.db_paed_from_spectrum = None
         self.last_low_status = 1   # по умолчанию отказ
         self.last_high_status = 1  # по умолчанию отказ
         self.last_valid = 0        # по умолчанию невалидный
@@ -2252,7 +2253,12 @@ class DeviceCardBarrel(QWidget):
 
                 self.parent_app.db_manager.save_cistern_measurement(
                     device_id=device_id,
-                    paed=self.last_paed_from_spectrum,
+                    #paed=self.last_paed_from_spectrum,
+                    paed=(
+                        self.db_paed_from_spectrum
+                        if self.db_paed_from_spectrum is not None
+                        else self.last_paed_from_spectrum
+                    ),
                     temperature=self.last_temperature,
                     activity_json=activity_json,
                     concentration_json=concentration_json,
@@ -6109,6 +6115,64 @@ class App(QObject):
         self.spectrum_cycle_finished.emit(sn)
         return True
 
+    def _abort_if_geiger_mode(self, card, sn, test_byte):
+        """
+        D6 = 1 у статусному байті GetSpectre — прилад перейшов на
+        лічильник Гейгера-Мюллера (висока потужність дози).
+        Спектр від сцинтиляційного детектора в цьому режимі некоректний:
+        цикл перериваємо, далі — стандартне опитування RadDose.
+        """
+        try:
+            geiger = bool(int(test_byte) & 0b01000000)
+        except (TypeError, ValueError):
+            return False
+
+        if not geiger:
+            return False
+
+        message = self.tr("spectrum_geiger_mode").format(
+            position=card.posit_number, sn=sn
+        )
+        self.ui.textEdit.append(message)
+
+        try:
+            device_id = self.db_manager.get_device_id(sn)
+            self.db_manager.save_system_event(device_id, "spectrum_reset", message)
+        except Exception:
+            pass
+
+        # Група A: цикли мають іти підряд — після переривання історію з нуля
+        if self.cistern_groups.get(card.posit_number) == "A":
+            card.clear_history()
+
+        card.reset_spectrum()
+        self.spectrum_cycle_finished.emit(sn)   # DeviceManager -> RadDose
+        return True
+
+    def _select_db_paed(self, card, paed, accuracy, result_valid):
+        """
+        ПАЕД для запису в БД:
+          - поточний, якщо результат валідний і похибка < 15 %;
+          - інакше останній ПАЕД цього приладу з похибкою < 15 %
+            (з RadDose або GetSpectre — байдуже);
+          - якщо точного ще не було від старту — поточний.
+        """
+        try:
+            accuracy_ok = (
+                result_valid
+                and paed is not None
+                and float(accuracy) < DB_PAED_MAX_ACCURACY_PERCENT
+            )
+        except (TypeError, ValueError):
+            accuracy_ok = False
+
+        if accuracy_ok:
+            card.db_last_reliable_paed = paed
+            return paed
+
+        last = getattr(card, "db_last_reliable_paed", None)
+        return last if last is not None else paed
+
     def on_device_packet(self, packet):
         """
         Обрабатывает пакет, уже принятый и проверенный DeviceManager.
@@ -6297,6 +6361,9 @@ class App(QObject):
                     0.0
                 )
 
+                
+                db_paed = self._select_db_paed(card, dose, accuracy, result_valid)
+
                 # ====================================================
                 # CZ — ПРИБОР ПОМЕЩЕНИЯ
                 # ====================================================
@@ -6317,7 +6384,7 @@ class App(QObject):
 
                     self.db_manager.buffer_wall_measurement(
                         device_id=device_id,
-                        paed=dose,
+                        paed=db_paed,
                         temperature=temp_value,
                         low_status=(
                             1 if low_failure else 0
@@ -6382,7 +6449,7 @@ class App(QObject):
 
                     self.db_manager.buffer_cistern_measurement(
                         device_id=device_id,
-                        paed=dose,
+                        paed=db_paed,
                         temperature=temp_value,
                         low_status=(
                             1 if low_failure else 0
@@ -6622,11 +6689,13 @@ class App(QObject):
                 # УПРАВЛЯЮЩИЙ PAED
                 # ----------------------------------------------------
 
+                geiger_mode = bool(int(test_byte or 0) & 0b01000000)
+
                 self.device_manager.update_device_paed.emit(
                     sn,
                     (
                         paed_value
-                        if result_valid
+                        if (result_valid and not geiger_mode)
                         else None
                     )
                 )
@@ -6637,6 +6706,9 @@ class App(QObject):
 
                 card.last_paed_from_spectrum = (
                     paed_value
+                )
+                card.db_paed_from_spectrum = self._select_db_paed(
+                    card, paed_value, accuracy, result_valid
                 )
 
                 # ----------------------------------------------------
@@ -6684,6 +6756,9 @@ class App(QObject):
                 # ----------------------------------------------------
                 # НАКОПЛЕНИЕ ОЧЕРЕДНОГО УЧАСТКА
                 # ----------------------------------------------------
+                
+                if self._abort_if_geiger_mode(card, sn, test_byte):
+                    return
 
                 spectrum_ready = (
                     card.add_spectrum_data(

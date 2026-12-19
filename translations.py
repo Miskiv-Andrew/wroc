@@ -80,6 +80,7 @@ TRANSLATIONS = {
         "error_system_event_save": "[DB] Помилка збереження системної події ",
         "error_sync_cist": "Помилка синхронізації ZB для SN", 
         "error_saving_spectre": "не вдалося зберегти спектр в історію:",
+        "spectrum_geiger_mode": "ZB{position} (SN {sn}): прилад перейшов на лічильник Гейгера-Мюллера. Набір спектру перервано, опитування ПАЕД.",
 
 
         "no_data": "Немає даних",
@@ -593,6 +594,7 @@ TRANSLATIONS = {
         "error_system_event_save": "[DB] Error saving system event ",
         "error_sync_cist": "ZB synchronization error for SN",
         "error_saving_spectre": "failed to save the spectrum to history:",
+        "spectrum_geiger_mode": "ZB{position} (SN {sn}): device switched to the Geiger-Müller counter. Spectrum acquisition aborted; polling dose rate.",
 
         "no_data": "No Data",
         "log_scale": "Logarithmic Scale",
@@ -1081,6 +1083,7 @@ TRANSLATIONS = {
         "error_system_event_save": "[DB] Błąd zapisywania zdarzenia systemowego ",
         "error_sync_cist": "Błąd synchronizacji ZB dla SN",
         "error_saving_spectre": "nie udało się zapisać widma w historii:",
+        "spectrum_geiger_mode": "ZB{position} (SN {sn}): urządzenie przełączyło się na licznik Geigera-Müllera. Zbieranie widma przerwane, odczyt mocy dawki.",
         
 
         "no_data": "Brak danych",
